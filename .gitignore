@@ -1,0 +1,11 @@
+# Local database credentials
+/config/db.php
+
+# Uploaded user files
+/uploads/*
+!/uploads/.gitkeep
+
+# Environment files
+.env
+.env.*
+!.env.example
