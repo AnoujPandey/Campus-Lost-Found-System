@@ -71,4 +71,49 @@ class Item
 
         return $stmt->fetch();
     }
+    public function search(array $filters = []): array
+{
+    $sql = "SELECT items.*,
+                   categories.category_name,
+                   locations.location_name
+            FROM items
+            JOIN categories
+                ON items.category_id = categories.category_id
+            JOIN locations
+                ON items.location_id = locations.location_id
+            WHERE items.item_status = 'active'";
+
+    $params = [];
+
+if (!empty($filters['keyword'])) {
+    $sql .= " AND (items.item_name LIKE :name_keyword
+              OR items.description LIKE :description_keyword)";
+
+    $keyword = '%' . trim($filters['keyword']) . '%';
+
+    $params[':name_keyword'] = $keyword;
+    $params[':description_keyword'] = $keyword;
+}
+    if (in_array($filters['type'] ?? '', ['lost', 'found'], true)) {
+        $sql .= " AND items.item_type = :type";
+        $params[':type'] = $filters['type'];
+    }
+
+    if (!empty($filters['category_id'])) {
+        $sql .= " AND items.category_id = :category_id";
+        $params[':category_id'] = (int) $filters['category_id'];
+    }
+
+    if (!empty($filters['location_id'])) {
+        $sql .= " AND items.location_id = :location_id";
+        $params[':location_id'] = (int) $filters['location_id'];
+    }
+
+    $sql .= " ORDER BY items.created_at DESC";
+
+    $stmt = $this->db->prepare($sql);
+    $stmt->execute($params);
+
+    return $stmt->fetchAll();
+}
 }

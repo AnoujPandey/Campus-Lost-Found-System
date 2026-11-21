@@ -1,25 +1,48 @@
+
 <?php
+
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
 
 $itemModel = new Item($pdo);
-$items = $itemModel->getAll();
 
-$filter = $_GET['type'] ?? 'all';
+// Get search filters from URL
+$filters = [
+    'keyword' => trim($_GET['keyword'] ?? ''),
+    'type' => $_GET['type'] ?? '',
+    'category_id' => $_GET['category_id'] ?? '',
+    'location_id' => $_GET['location_id'] ?? ''
+];
 
-if ($filter === 'lost' || $filter === 'found') {
-    $items = array_filter($items, fn($item) => $item['item_type'] === $filter);
-}
+// Search items using selected filters
+$items = $itemModel->search($filters);
+
+// Load categories and locations for dropdowns
+$categories = $pdo->query(
+    "SELECT category_id, category_name
+     FROM categories
+     ORDER BY category_name"
+)->fetchAll();
+
+$locations = $pdo->query(
+    "SELECT location_id, location_name
+     FROM locations
+     ORDER BY location_name"
+)->fetchAll();
+
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Campus Lost & Found</title>
+
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
 </head>
+
 <body>
 
 <header>
@@ -28,8 +51,9 @@ if ($filter === 'lost' || $filter === 'found') {
 </header>
 
 <main>
+
     <nav>
-        <a href="listings.php?type=all">All Items</a> |
+        <a href="listings.php">All Items</a> |
         <a href="listings.php?type=lost">Lost Items</a> |
         <a href="listings.php?type=found">Found Items</a> |
         <a href="report-lost.php">Report Lost</a> |
@@ -38,16 +62,77 @@ if ($filter === 'lost' || $filter === 'found') {
 
     <h2>Available Items</h2>
 
+    <form method="GET" action="listings.php">
+
+        <input
+            type="text"
+            name="keyword"
+            placeholder="Search item name or description"
+            value="<?= htmlspecialchars($filters['keyword']) ?>"
+        >
+
+        <select name="type">
+            <option value="">All Types</option>
+            <option value="lost" <?= $filters['type'] === 'lost' ? 'selected' : '' ?>>
+                Lost
+            </option>
+            <option value="found" <?= $filters['type'] === 'found' ? 'selected' : '' ?>>
+                Found
+            </option>
+        </select>
+
+        <select name="category_id">
+            <option value="">All Categories</option>
+
+            <?php foreach ($categories as $category): ?>
+                <option
+                    value="<?= $category['category_id'] ?>"
+                    <?= (string)$filters['category_id'] === (string)$category['category_id'] ? 'selected' : '' ?>
+                >
+                    <?= htmlspecialchars($category['category_name']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="location_id">
+            <option value="">All Locations</option>
+
+            <?php foreach ($locations as $location): ?>
+                <option
+                    value="<?= $location['location_id'] ?>"
+                    <?= (string)$filters['location_id'] === (string)$location['location_id'] ? 'selected' : '' ?>
+                >
+                    <?= htmlspecialchars($location['location_name']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+
+        <button type="submit">Search</button>
+
+        <a href="listings.php">Clear Filters</a>
+
+    </form>
+
+    <p><?= count($items) ?> item(s) found.</p>
+
     <?php if (empty($items)): ?>
-        <p>No items available yet.</p>
+
+        <p>No matching items found.</p>
+
     <?php else: ?>
+
         <div class="items-container">
+
             <?php foreach ($items as $item): ?>
+
                 <article class="item-card">
+
                     <?php if (!empty($item['image_path'])): ?>
-                        <img src="<?= htmlspecialchars($item['image_path']) ?>"
-                             alt="<?= htmlspecialchars($item['item_name']) ?>"
-                             style="max-width:250px;">
+                        <img
+                            src="<?= htmlspecialchars($item['image_path']) ?>"
+                            alt="<?= htmlspecialchars($item['item_name']) ?>"
+                            style="max-width:250px;"
+                        >
                     <?php endif; ?>
 
                     <h3><?= htmlspecialchars($item['item_name']) ?></h3>
@@ -75,10 +160,15 @@ if ($filter === 'lost' || $filter === 'found') {
                     <p>
                         <?= htmlspecialchars($item['description'] ?? '') ?>
                     </p>
+
                 </article>
+
             <?php endforeach; ?>
+
         </div>
+
     <?php endif; ?>
+
 </main>
 
 </body>
