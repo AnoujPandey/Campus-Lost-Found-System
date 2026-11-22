@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-
 class Claim
 {
     private PDO $db;
@@ -17,20 +16,96 @@ class Claim
         string $proofDescription
     ): int {
 
-        $sql = "INSERT INTO claims
-                (item_id, claimant_id, proof_description)
-                VALUES
-                (:item_id, :claimant_id, :proof_description)";
+        $proofDescription = trim($proofDescription);
 
-        $stmt = $this->db->prepare($sql);
+        if ($proofDescription === '') {
+            throw new InvalidArgumentException(
+                "Proof description is required."
+            );
+        }
 
-        $stmt->execute([
-            ':item_id' => $itemId,
-            ':claimant_id' => $claimantId,
-            ':proof_description' => $proofDescription
-        ]);
+        $this->db->beginTransaction();
 
-        return (int) $this->db->lastInsertId();
+        try {
+
+            // Find and lock the item
+            $sql = "SELECT user_id, item_type, item_status
+                    FROM items
+                    WHERE item_id = :item_id
+                    FOR UPDATE";
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([':item_id' => $itemId]);
+
+            $item = $stmt->fetch();
+
+            if (!$item) {
+                throw new RuntimeException("Item not found.");
+            }
+
+            // Only active found items can be claimed
+            if (
+                $item['item_type'] !== 'found' ||
+                $item['item_status'] !== 'active'
+            ) {
+                throw new RuntimeException(
+                    "This item is not available for claiming."
+                );
+            }
+
+            // Prevent users from claiming their own items
+            if ((int) $item['user_id'] === $claimantId) {
+                throw new RuntimeException(
+                    "You cannot claim your own item."
+                );
+            }
+
+            // Prevent duplicate pending claims
+            $sql = "SELECT claim_id
+                    FROM claims
+                    WHERE item_id = :item_id
+                      AND claimant_id = :claimant_id
+                      AND claim_status = 'pending'";
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':item_id' => $itemId,
+                ':claimant_id' => $claimantId
+            ]);
+
+            if ($stmt->fetch()) {
+                throw new RuntimeException(
+                    "You already have a pending claim for this item."
+                );
+            }
+
+            // Insert the claim
+            $sql = "INSERT INTO claims
+                    (item_id, claimant_id, proof_description)
+                    VALUES
+                    (:item_id, :claimant_id, :proof_description)";
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':item_id' => $itemId,
+                ':claimant_id' => $claimantId,
+                ':proof_description' => $proofDescription
+            ]);
+
+            $claimId = (int) $this->db->lastInsertId();
+
+            $this->db->commit();
+
+            return $claimId;
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 
     // Find a claim by its ID
@@ -73,7 +148,12 @@ class Claim
     // Get claims by their status
     public function getByStatus(string $status): array
     {
-        $allowedStatuses = ['pending', 'approved', 'rejected'];
+        $allowedStatuses = [
+            'pending',
+            'approved',
+            'rejected',
+            'cancelled'
+        ];
 
         if (!in_array($status, $allowedStatuses, true)) {
             throw new InvalidArgumentException("Invalid claim status.");
