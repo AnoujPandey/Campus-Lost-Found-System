@@ -15,22 +15,33 @@ class ItemMatcher
         int $limit = 10,
         int $minimumScore = 40
     ): array {
-        // Get the original item
-        $sql = "SELECT * FROM items
-                WHERE item_id = :item_id
-                AND item_status = 'active'";
+
+        $limit = max(1, min($limit, 50));
+        $minimumScore = max(0, min($minimumScore, 100));
+
+        // Get the original active item
+        $sql = "SELECT items.*,
+                       categories.category_name,
+                       locations.location_name
+                FROM items
+                JOIN categories
+                    ON items.category_id = categories.category_id
+                JOIN locations
+                    ON items.location_id = locations.location_id
+                WHERE items.item_id = :item_id
+                  AND items.item_status = 'active'";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([':item_id' => $itemId]);
 
-        $original = $stmt->fetch();
+        $item = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$original) {
+        if (!$item) {
             return [];
         }
 
         // Search for the opposite item type
-        $oppositeType = $original['item_type'] === 'lost'
+        $oppositeType = $item['item_type'] === 'lost'
             ? 'found'
             : 'lost';
 
@@ -43,8 +54,8 @@ class ItemMatcher
                 JOIN locations
                     ON items.location_id = locations.location_id
                 WHERE items.item_type = :item_type
-                AND items.item_status = 'active'
-                AND items.item_id != :item_id";
+                  AND items.item_status = 'active'
+                  AND items.item_id != :item_id";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
@@ -52,73 +63,154 @@ class ItemMatcher
             ':item_id' => $itemId
         ]);
 
-        $candidates = $stmt->fetchAll();
+        $candidates = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Calculate scores for each possible match
-        foreach ($candidates as &$candidate) {
+        // Calculate matching scores
+        $matches = [];
+
+        foreach ($candidates as $candidate) {
+
             $score = 0;
+            $reasons = [];
 
             // Same category: 30 points
-            if ($original['category_id'] == $candidate['category_id']) {
+            if ($item['category_id'] == $candidate['category_id']) {
                 $score += 30;
+                $reasons[] = 'Same category';
             }
 
             // Same location: 25 points
-            if ($original['location_id'] == $candidate['location_id']) {
+            if ($item['location_id'] == $candidate['location_id']) {
                 $score += 25;
+                $reasons[] = 'Same location';
             }
 
-            // Similar item names: up to 25 points
-            similar_text(
-                strtolower($original['item_name']),
-                strtolower($candidate['item_name']),
-                $nameSimilarity
+            // Similar item name: 25 points
+            $nameSimilarity = $this->calculateSimilarity(
+                $item['item_name'],
+                $candidate['item_name']
             );
 
-            $score += (int) round($nameSimilarity * 0.25);
-
-            // Similar descriptions: up to 10 points
-            similar_text(
-                strtolower($original['description'] ?? ''),
-                strtolower($candidate['description'] ?? ''),
-                $descriptionSimilarity
+            $nameScore = (int) round(
+                ($nameSimilarity / 100) * 25
             );
 
-            $score += (int) round($descriptionSimilarity * 0.10);
+            $score += $nameScore;
 
-            // Date closeness: up to 10 points
-            $date1 = new DateTime($original['date_lost_found']);
-            $date2 = new DateTime($candidate['date_lost_found']);
-
-            $daysDifference = $date1->diff($date2)->days;
-
-            if ($daysDifference <= 7) {
-                $score += 10;
-            } elseif ($daysDifference <= 30) {
-                $score += 7;
-            } elseif ($daysDifference <= 90) {
-                $score += 4;
-            } else {
-                $score += 1;
+            if ($nameSimilarity >= 50) {
+                $reasons[] = 'Similar item name';
             }
 
-            $candidate['match_score'] = $score;
-            $candidate['date_difference'] = $daysDifference;
+            // Similar description: 10 points
+            $descriptionSimilarity = $this->calculateSimilarity(
+                $item['description'] ?? '',
+                $candidate['description'] ?? ''
+            );
+
+            $descriptionScore = (int) round(
+                ($descriptionSimilarity / 100) * 10
+            );
+
+            $score += $descriptionScore;
+
+            if ($descriptionSimilarity >= 50) {
+                $reasons[] = 'Similar description';
+            }
+
+            // Close reported dates: 10 points
+            $dateScore = $this->calculateDateScore(
+                $item['date_lost_found'],
+                $candidate['date_lost_found']
+            );
+
+            $score += $dateScore;
+
+            if ($dateScore > 0) {
+                $reasons[] = 'Dates are close';
+            }
+
+            // Keep matches above the minimum score
+            if ($score >= $minimumScore) {
+                $candidate['match_score'] = $score;
+                $candidate['match_reasons'] = $reasons;
+
+                $matches[] = $candidate;
+            }
         }
 
-        unset($candidate);
-
-        // Keep matches above the minimum score
-        $candidates = array_filter(
-            $candidates,
-            fn($item) => $item['match_score'] >= $minimumScore
-        );
-
-        // Highest scores first
-        usort($candidates, function ($a, $b) {
+        // Sort by highest matching score
+        usort($matches, function ($a, $b) {
             return $b['match_score'] <=> $a['match_score'];
         });
 
-        return array_slice($candidates, 0, max(1, min($limit, 50)));
+        return array_slice($matches, 0, $limit);
+    }
+
+    // Calculate text similarity as a percentage
+    private function calculateSimilarity(
+        string $text1,
+        string $text2
+    ): float {
+
+        $text1 = $this->normalizeText($text1);
+        $text2 = $this->normalizeText($text2);
+
+        if ($text1 === '' || $text2 === '') {
+            return 0;
+        }
+
+        if ($text1 === $text2) {
+            return 100;
+        }
+
+        // Limit text length for comparison
+        $text1 = mb_substr($text1, 0, 300, 'UTF-8');
+        $text2 = mb_substr($text2, 0, 300, 'UTF-8');
+
+        similar_text($text1, $text2, $percentage);
+
+        return $percentage;
+    }
+
+    // Normalize text before comparing
+    private function normalizeText(string $text): string
+    {
+        $text = mb_strtolower(trim($text), 'UTF-8');
+
+        $text = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $text);
+
+        return preg_replace('/\s+/', ' ', $text) ?? '';
+    }
+
+    // Calculate date similarity (maximum 10 points)
+    private function calculateDateScore(
+        string $date1,
+        string $date2
+    ): int {
+
+        $firstDate = new DateTimeImmutable($date1);
+        $secondDate = new DateTimeImmutable($date2);
+
+        $daysDifference = (int) $firstDate
+            ->diff($secondDate)
+            ->days;
+
+        if ($daysDifference <= 1) {
+            return 10;
+        }
+
+        if ($daysDifference <= 3) {
+            return 8;
+        }
+
+        if ($daysDifference <= 7) {
+            return 5;
+        }
+
+        if ($daysDifference <= 14) {
+            return 2;
+        }
+
+        return 0;
     }
 }
