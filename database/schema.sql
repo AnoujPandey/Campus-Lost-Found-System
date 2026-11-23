@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS contact_messages (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_msg_status (status),
     CONSTRAINT fk_contact_user
-        FOREIGN KEY (user_id) REFERENCES user(user_id)
+        FOREIGN KEY (user_id) REFERENCES users(user_id)
         ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=UTF8MB4;
 
