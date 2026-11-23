@@ -135,7 +135,11 @@ $locations = $pdo->query(
                         >
                     <?php endif; ?>
 
-                    <h3><?= htmlspecialchars($item['item_name']) ?></h3>
+                    <h3>
+    <a href="item-detail.php?id=<?= (int) $item['item_id'] ?>">
+        <?= htmlspecialchars($item['item_name']) ?>
+    </a>
+</h3>
 
                     <p>
                         <strong>Type:</strong>
