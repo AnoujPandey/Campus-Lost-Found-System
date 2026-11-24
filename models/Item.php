@@ -116,4 +116,33 @@ if (!empty($filters['keyword'])) {
 
     return $stmt->fetchAll();
 }
+
+    public function updateOwned(int $itemId, int $userId, array $data): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE items SET category_id = :category_id, location_id = :location_id,
+             item_name = :item_name, description = :description,
+             date_lost_found = :date_lost_found,
+             image_path = COALESCE(:image_path, image_path)
+             WHERE item_id = :item_id AND user_id = :user_id AND item_status = 'active'"
+        );
+        $stmt->execute([
+            ':category_id' => $data['category_id'], ':location_id' => $data['location_id'],
+            ':item_name' => $data['item_name'], ':description' => $data['description'],
+            ':date_lost_found' => $data['date_lost_found'], ':image_path' => $data['image_path'],
+            ':item_id' => $itemId, ':user_id' => $userId
+        ]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function closeOwned(int $itemId, int $userId): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE items SET item_status = 'closed'
+             WHERE item_id = :item_id AND user_id = :user_id AND item_status = 'active'"
+        );
+        $stmt->execute([':item_id' => $itemId, ':user_id' => $userId]);
+        return $stmt->rowCount() > 0;
+    }
+
 }
