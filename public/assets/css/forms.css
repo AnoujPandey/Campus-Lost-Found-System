@@ -189,3 +189,6 @@ select   { cursor: pointer; }
     .btn-primary, .btn-secondary { width: 100%; text-align: center; }
     .footer-inner { flex-direction: column; }
 }
+
+.form-error { padding: .8rem 1rem; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: var(--radius); }
+.account-note { color: var(--color-muted); margin-bottom: var(--spacing-md); }

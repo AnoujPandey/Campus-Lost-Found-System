@@ -41,7 +41,7 @@ function e($value): string
 
     <?php if (!empty($item['image_path'])): ?>
         <img
-            src="../<?= e($item['image_path']) ?>"
+            src="image.php?file=<?= rawurlencode(basename($item['image_path'])) ?>"
             alt="<?= e($item['item_name']) ?>"
             style="max-width:400px; width:100%;"
         >
@@ -53,6 +53,18 @@ function e($value): string
     <p><strong>Date:</strong> <?= e($item['date_lost_found']) ?></p>
     <p><strong>Description:</strong> <?= nl2br(e($item['description'])) ?></p>
 
+    <?php
+    require_once __DIR__ . '/../includes/auth.php';
+    require_once __DIR__ . '/../includes/csrf.php';
+    $viewer = current_user();
+    if ($viewer && (int)$viewer['user_id'] === (int)$item['user_id']): ?>
+        <p><a href="edit-item.php?id=<?= (int)$item['item_id'] ?>">Edit your report</a></p>
+        <form method="post" action="close-item.php" onsubmit="return confirm('Close this report?');">
+            <?= csrf_field() ?>
+            <input type="hidden" name="item_id" value="<?= (int)$item['item_id'] ?>">
+            <button type="submit">Close report</button>
+        </form>
+    <?php endif; ?>
     <a href="listings.php">Back to listings</a>
 </main>
 </body>

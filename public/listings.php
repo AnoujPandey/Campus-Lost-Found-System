@@ -129,7 +129,7 @@ $locations = $pdo->query(
 
                     <?php if (!empty($item['image_path'])): ?>
                         <img
-                            src="<?= htmlspecialchars($item['image_path']) ?>"
+                            src="image.php?file=<?= rawurlencode(basename($item['image_path'])) ?>"
                             alt="<?= htmlspecialchars($item['item_name']) ?>"
                             style="max-width:250px;"
                         >

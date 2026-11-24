@@ -2,15 +2,15 @@
 
 function uploadItemImage(array $file): ?string
 {
-    if ($file['error'] === UPLOAD_ERR_NO_FILE) {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
     }
 
-    if ($file['error'] !== UPLOAD_ERR_OK) {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
         throw new RuntimeException('Image upload failed.');
     }
 
-    if ($file['size'] > 5 * 1024 * 1024) {
+    if (($file['size'] ?? 0) < 1 || $file['size'] > 5 * 1024 * 1024) {
         throw new RuntimeException('Image must be smaller than 5MB.');
     }
 
