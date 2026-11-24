@@ -3,6 +3,9 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
+$viewer = current_user();
 
 $itemModel = new Item($pdo);
 
@@ -57,7 +60,16 @@ $locations = $pdo->query(
         <a href="listings.php?type=lost">Lost Items</a> |
         <a href="listings.php?type=found">Found Items</a> |
         <a href="report-lost.php">Report Lost</a> |
-        <a href="report-found.php">Report Found</a> |\n        <a href="login.php">Log in</a> |\n        <a href="register.php">Register</a>
+        <a href="report-found.php">Report Found</a> |\n        <?php if ($viewer): ?>
+            <span>Signed in as <?= htmlspecialchars($viewer['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
+            <form method="post" action="logout.php" style="display:inline;">
+                <?= csrf_field() ?>
+                <button type="submit">Log out</button>
+            </form>
+        <?php else: ?>
+            <a href="login.php">Log in</a> |
+            <a href="register.php">Register</a>
+        <?php endif; ?>
     </nav>
 
     <h2>Available Items</h2>
