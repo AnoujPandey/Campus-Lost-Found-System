@@ -41,10 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                         $imagePath = uploadItemImage($_FILES['image']);
                     }
-                    $model->updateOwned((int)$id, (int)$user['user_id'], [
+                    $saved = $model->updateOwned((int)$id, (int)$user['user_id'], [
                         'category_id'=>$categoryId, 'location_id'=>$locationId, 'item_name'=>$name,
                         'description'=>$description, 'date_lost_found'=>$date, 'image_path'=>$imagePath
                     ]);
+                    if (!$saved) {
+                        throw new RuntimeException('The report is no longer editable.');
+                    }
                     header('Location: item-detail.php?id='.(int)$id); exit;
                 } catch (Throwable $e) {
                     if ($imagePath) { $saved = dirname(__DIR__).'/'.$imagePath; if (is_file($saved)) unlink($saved); }

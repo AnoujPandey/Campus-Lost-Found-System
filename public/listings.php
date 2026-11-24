@@ -8,10 +8,10 @@ $itemModel = new Item($pdo);
 
 // Get search filters from URL
 $filters = [
-    'keyword' => trim($_GET['keyword'] ?? ''),
-    'type' => $_GET['type'] ?? '',
-    'category_id' => $_GET['category_id'] ?? '',
-    'location_id' => $_GET['location_id'] ?? ''
+    'keyword' => isset($_GET['keyword']) && is_string($_GET['keyword']) ? trim($_GET['keyword']) : '',
+    'type' => isset($_GET['type']) && is_string($_GET['type']) ? $_GET['type'] : '',
+    'category_id' => isset($_GET['category_id']) && is_string($_GET['category_id']) ? $_GET['category_id'] : '',
+    'location_id' => isset($_GET['location_id']) && is_string($_GET['location_id']) ? $_GET['location_id'] : ''
 ];
 
 // Search items using selected filters
@@ -57,7 +57,7 @@ $locations = $pdo->query(
         <a href="listings.php?type=lost">Lost Items</a> |
         <a href="listings.php?type=found">Found Items</a> |
         <a href="report-lost.php">Report Lost</a> |
-        <a href="report-found.php">Report Found</a>
+        <a href="report-found.php">Report Found</a> |\n        <a href="login.php">Log in</a> |\n        <a href="register.php">Register</a>
     </nav>
 
     <h2>Available Items</h2>
