@@ -60,17 +60,22 @@ $locations = $pdo->query(
         <a href="listings.php?type=lost">Lost Items</a> |
         <a href="listings.php?type=found">Found Items</a> |
         <a href="report-lost.php">Report Lost</a> |
-        <a href="report-found.php">Report Found</a> |\n        <?php if ($viewer): ?>
-            <span>Signed in as <?= htmlspecialchars($viewer['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
+        <a href="report-found.php">Report Found</a> |
+           <?php if ($viewer): ?>
+            <span>Signed in as <?= htmlspecialchars($viewer['full_name'], ENT_QUOTES, 'UTF-8') ?></span> |
+            <a href="profile.php">My Profile</a> |
+
             <form method="post" action="logout.php" style="display:inline;">
                 <?= csrf_field() ?>
                 <button type="submit">Log out</button>
             </form>
+
         <?php else: ?>
             <a href="login.php">Log in</a> |
             <a href="register.php">Register</a>
         <?php endif; ?>
     </nav>
+
 
     <h2>Available Items</h2>
 
