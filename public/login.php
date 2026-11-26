@@ -1,5 +1,11 @@
 <?php
+
+declare(strict_types=1);
+
+// =========================================
+// Campus Lost & Found System
 // User Login
+// =========================================
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -14,12 +20,18 @@ if (is_logged_in()) {
     exit;
 }
 
-// Form variables
+// Initialize form variables
 $email = '';
 $errors = [];
+
+// Check registration success
 $registered = ($_GET['registered'] ?? '') === '1';
 
-// Process login form
+
+// =========================================
+// Process Login Form
+// =========================================
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 1. Verify CSRF token
@@ -37,12 +49,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Invalid form data.');
     }
 
-    // 3. Retrieve form data
+    // 3. Retrieve submitted values
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
     // 4. Validate email
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (
+        !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+        strlen($email) > 150
+    ) {
         $errors['email'] = 'Please enter a valid email address.';
     }
 
@@ -51,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['password'] = 'Please enter your password.';
     }
 
-    // 6. Check user credentials
+    // 6. Authenticate user
     if (empty($errors)) {
 
         try {
@@ -70,72 +85,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } catch (PDOException $e) {
 
+            // Log technical error privately
             error_log($e->getMessage());
-            $errors['general'] = 'Login failed. Please try again.';
+
+            // Display user-friendly error
+            $errors['general'] =
+                'Login failed. Please try again.';
         }
     }
 }
 
-// Escape HTML output
-function escape_login_html(string $value): string {
-    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
-}
-?>
 
-<!DOCTYPE html>
-<html lang="en">
+// =========================================
+// Load Modern Login Interface
+// =========================================
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | Campus Lost & Found</title>
-</head>
+$authMode = 'login';
 
-<body>
-<main>
-
-    <h1>Login</h1>
-    <p>Welcome to the Campus Lost & Found System.</p>
-
-    <!-- Registration success message -->
-    <?php if ($registered) { ?>
-        <p style="color: green;">Registration successful! Please log in.</p>
-    <?php } ?>
-
-    <!-- General error message -->
-    <?php if (isset($errors['general'])) { ?>
-        <p style="color: red;"><?= escape_login_html($errors['general']) ?></p>
-    <?php } ?>
-
-    <form method="POST" action="login.php">
-
-        <!-- CSRF protection -->
-        <?= csrf_field() ?>
-
-        <!-- Email -->
-        <div>
-            <label for="email">Email Address</label>
-            <input type="email" id="email" name="email" value="<?= escape_login_html($email) ?>" maxlength="150" autocomplete="email" required>
-            <?php if (isset($errors['email'])) { ?>
-                <p style="color: red;"><?= escape_login_html($errors['email']) ?></p>
-            <?php } ?>
-        </div>
-
-        <!-- Password -->
-        <div>
-            <label for="password">Password</label>
-            <input type="password" id="password" name="password" autocomplete="current-password" required>
-            <?php if (isset($errors['password'])) { ?>
-                <p style="color: red;"><?= escape_login_html($errors['password']) ?></p>
-            <?php } ?>
-        </div>
-
-        <!-- Submit -->
-        <button type="submit">Login</button>
-    </form>
-
-    <p>Don't have an account? <a href="register.php">Register here</a></p>
-</main>
-
-</body>
-</html>
+require __DIR__ . '/../includes/auth-form.php';
