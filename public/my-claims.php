@@ -1,61 +1,39 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Claim.php';
 require_once __DIR__ . '/../includes/claim-layout.php';
 
-
-// Require an authenticated user.
 $actor = claim_require($pdo);
-
 $userId = (int) $actor['user_id'];
-
-
-// Create the Claim model.
 $claimModel = new Claim($pdo);
 
+$error = '';
 
-// Process claim cancellation.
+// Process claim cancellation
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    // Validate the CSRF token.
     claim_post();
 
     try {
+        $claimId = claim_id($_POST['claim_id'] ?? null);
 
-        // Validate the submitted claim ID.
-        $claimId = claim_id(
-            $_POST['claim_id'] ?? null
-        );
+        $claimModel->cancel($claimId, $userId);
 
-        // Cancel the user's pending claim.
-        $claimModel->cancel(
-            $claimId,
-            $userId
-        );
+        claim_flash('Your claim has been cancelled successfully.');
 
-        claim_flash(
-            'Your claim has been cancelled successfully.'
-        );
+        claim_redirect('my-claims.php');
 
     } catch (Throwable $e) {
-
-        claim_flash(
-            claim_error($e)
-        );
+        $error = claim_error($e);
     }
-
-    // Prevent duplicate form submissions.
-    claim_redirect('my-claims.php');
 }
 
-
-// Retrieve only the logged-in user's claims.
+// Retrieve only the current user's claims
 $claims = $claimModel->getByClaimantId($userId);
 
-
-// Count claims by status.
+// Count claims by status
 $counts = [
     'pending' => 0,
     'approved' => 0,
@@ -64,7 +42,6 @@ $counts = [
 ];
 
 foreach ($claims as $claim) {
-
     $status = $claim['claim_status'];
 
     if (isset($counts[$status])) {
@@ -72,27 +49,50 @@ foreach ($claims as $claim) {
     }
 }
 
+// Filter claims
+$filter = $_GET['status'] ?? 'all';
 
-// Display the page header.
+if (
+    !is_string($filter) ||
+    !in_array(
+        $filter,
+        ['all', 'pending', 'approved', 'rejected', 'cancelled'],
+        true
+    )
+) {
+    $filter = 'all';
+}
+
+$visibleClaims = $filter === 'all'
+    ? $claims
+    : array_filter(
+        $claims,
+        static fn(array $claim): bool =>
+            $claim['claim_status'] === $filter
+    );
+
 claim_header('My Claims');
 
 ?>
 
 <style>
-
     .claim-summary {
         display: grid;
-        grid-template-columns:
-            repeat(auto-fit, minmax(130px, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 12px;
         margin: 20px 0;
     }
 
     .summary-card {
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        padding: 15px;
+        display: block;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 18px 12px;
         text-align: center;
+        text-decoration: none;
+        color: #334155;
+        font-size: 12px;
     }
 
     .summary-card strong {
@@ -101,324 +101,316 @@ claim_header('My Claims');
         margin-bottom: 5px;
     }
 
+    .summary-card:hover,
+    .summary-card.selected {
+        background: #eff6ff;
+        border-color: #2563eb;
+        color: #1d4ed8;
+    }
+
+    .my-claim-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .my-claim-heading h2 {
+        overflow-wrap: anywhere;
+    }
+
     .claim-status {
         display: inline-block;
-        padding: 5px 12px;
+        padding: 5px 10px;
         border-radius: 6px;
-        font-weight: bold;
+        font-size: 12px;
+        font-weight: 600;
     }
 
     .status-pending {
-        background: #fff3cd;
-        color: #856404;
+        background: #fef3c7;
+        color: #92400e;
     }
 
     .status-approved {
-        background: #d4edda;
-        color: #155724;
+        background: #dcfce7;
+        color: #166534;
     }
 
     .status-rejected {
-        background: #f8d7da;
-        color: #721c24;
+        background: #fee2e2;
+        color: #991b1b;
     }
 
     .status-cancelled {
-        background: #e2e3e5;
-        color: #383d41;
+        background: #f1f5f9;
+        color: #475569;
     }
 
-    .claim-notice {
-        padding: 12px;
-        background: #e8f4ff;
-        color: #17466e;
-        border-radius: 6px;
+    .my-claim-meta {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        padding: 16px 0;
+        border-bottom: 1px solid #e2e8f0;
     }
 
+    .my-claim-meta span {
+        display: block;
+        color: #64748b;
+        font-size: 12px;
+        margin-bottom: 5px;
+    }
+
+    .my-claim-meta strong {
+        font-size: 13px;
+        color: #334155;
+    }
+
+    .my-claim-proof {
+        margin-top: 18px;
+        padding: 16px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+    }
+
+    .my-claim-proof p {
+        font-size: 13px;
+        color: #475569;
+        margin: 8px 0 0;
+    }
+
+    .my-claim-empty {
+        padding: 35px 20px;
+        text-align: center;
+    }
+
+    .my-claim-empty p {
+        color: #64748b;
+        margin: 12px 0 20px;
+    }
+
+    .claim-actions form {
+        margin: 0;
+    }
+
+    @media (max-width: 700px) {
+        .claim-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .my-claim-meta {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>
 
-
-<p>
-
-    Welcome, <?= claim_e($actor['full_name']) ?>.
-
-    Track and manage your ownership claims here.
-
+<p class="claim-muted">
+    Track your ownership claims, review their status
+    and follow the item return process.
 </p>
 
-
-<!-- Claim summary -->
-
-<section class="claim-summary">
-
-    <div class="summary-card">
-
-        <strong><?= count($claims) ?></strong>
-
-        Total Claims
-
+<?php if ($error !== ''): ?>
+    <div class="claim-error" role="alert">
+        <?= claim_e($error) ?>
     </div>
-
-    <div class="summary-card">
-
-        <strong><?= $counts['pending'] ?></strong>
-
-        Pending
-
-    </div>
-
-    <div class="summary-card">
-
-        <strong><?= $counts['approved'] ?></strong>
-
-        Approved
-
-    </div>
-
-    <div class="summary-card">
-
-        <strong><?= $counts['rejected'] ?></strong>
-
-        Rejected
-
-    </div>
-
-    <div class="summary-card">
-
-        <strong><?= $counts['cancelled'] ?></strong>
-
-        Cancelled
-
-    </div>
-
-</section>
-
-
-<!-- Display message when no claims exist. -->
-
-<?php if (!$claims): ?>
-
-    <section class="claim-card">
-
-        <h2>No Claims Yet</h2>
-
-        <p>
-            You have not submitted any ownership claims.
-        </p>
-
-        <a href="listings.php?type=found">
-
-            Browse Found Items
-
-        </a>
-
-    </section>
-
 <?php endif; ?>
 
+<!-- Claim statistics and filters -->
 
-<!-- Display individual claims. -->
+<section class="claim-summary" aria-label="Claim filters">
+    <a href="my-claims.php"
+       class="summary-card <?= $filter === 'all' ? 'selected' : '' ?>">
 
-<?php foreach ($claims as $claim): ?>
+        <strong><?= count($claims) ?></strong>
+        Total Claims
+    </a>
+
+    <?php foreach ($counts as $status => $count): ?>
+        <a href="my-claims.php?status=<?= rawurlencode($status) ?>"
+           class="summary-card <?= $filter === $status ? 'selected' : '' ?>">
+
+            <strong><?= $count ?></strong>
+            <?= claim_e(ucfirst($status)) ?>
+        </a>
+    <?php endforeach; ?>
+</section>
+
+<!-- Empty state -->
+
+<?php if (!$visibleClaims): ?>
+    <section class="claim-card my-claim-empty">
+        <h2>
+            <?= $filter === 'all'
+                ? 'No claims yet'
+                : 'No matching claims' ?>
+        </h2>
+
+        <p>
+            <?= $filter === 'all'
+                ? 'You have not submitted any ownership claims.'
+                : 'There are no claims with this status.' ?>
+        </p>
+
+        <a href="listings.php?type=found" class="app-btn">
+            Browse Found Items
+        </a>
+    </section>
+<?php endif; ?>
+
+<!-- Claim records -->
+
+<?php foreach ($visibleClaims as $claim): ?>
+
+    <?php
+    $status = $claim['claim_status'];
+    $itemStatus = $claim['item_status'];
+
+    $canViewItem = $itemStatus === 'active' ||
+        (
+            $status === 'approved' &&
+            in_array($itemStatus, ['claimed', 'returned'], true)
+        );
+    ?>
 
     <section class="claim-card">
 
-        <h2>
+        <div class="my-claim-heading">
+            <div>
+                <span class="claim-muted">
+                    Claim #<?= (int) $claim['claim_id'] ?>
+                </span>
 
-            Claim #<?= (int) $claim['claim_id'] ?>
+                <h2 style="margin-top:6px;">
+                    <?= claim_e($claim['item_name']) ?>
+                </h2>
+            </div>
 
-            —
-
-            <?= claim_e($claim['item_name']) ?>
-
-        </h2>
-
-
-        <p>
-
-            <strong>Claim Status:</strong>
-
-            <span class="claim-status status-<?= claim_e(
-                $claim['claim_status']
-            ) ?>">
-
-                <?= claim_e(
-                    ucfirst($claim['claim_status'])
-                ) ?>
-
+            <span class="claim-status status-<?= claim_e($status) ?>">
+                <?= claim_e(ucfirst($status)) ?>
             </span>
+        </div>
 
-        </p>
+        <div class="my-claim-meta">
+            <div>
+                <span>Item status</span>
+                <strong><?= claim_e(ucfirst($itemStatus)) ?></strong>
+            </div>
 
+            <div>
+                <span>Submitted</span>
+                <strong><?= claim_e($claim['created_at']) ?></strong>
+            </div>
 
-        <p>
+            <div>
+                <span>Reviewed</span>
+                <strong>
+                    <?= claim_e($claim['reviewed_at'] ?? 'Not reviewed') ?>
+                </strong>
+            </div>
+        </div>
 
-            <strong>Item Status:</strong>
-
-            <?= claim_e(
-                ucfirst($claim['item_status'])
-            ) ?>
-
-        </p>
-
-
-        <p>
-
-            <strong>Submitted:</strong>
-
-            <?= claim_e($claim['created_at']) ?>
-
-        </p>
-
-
-        <?php if (!empty($claim['reviewed_at'])): ?>
+        <div class="my-claim-proof">
+            <h3>Your ownership proof</h3>
 
             <p>
-
-                <strong>Reviewed:</strong>
-
-                <?= claim_e($claim['reviewed_at']) ?>
-
+                <?= nl2br(claim_e($claim['proof_description'])) ?>
             </p>
+        </div>
 
-        <?php endif; ?>
+        <!-- Pending -->
 
-
-        <p>
-
-            <strong>Your Ownership Proof:</strong>
-
-        </p>
-
-        <p>
-
-            <?= nl2br(
-                claim_e($claim['proof_description'])
-            ) ?>
-
-        </p>
-
-
-        <!-- Pending claim -->
-
-        <?php if ($claim['claim_status'] === 'pending'): ?>
-
-            <p class="claim-notice">
-
+        <?php if ($status === 'pending'): ?>
+            <div class="claim-notice">
                 Your claim is waiting for staff review.
+            </div>
 
-            </p>
+        <!-- Approved -->
 
-            <form
-                method="post"
-                action="my-claims.php"
-                onsubmit="return confirm('Cancel this claim?');"
-            >
+        <?php elseif ($status === 'approved'): ?>
 
-                <?= csrf_field() ?>
-
-                <input
-                    type="hidden"
-                    name="claim_id"
-                    value="<?= (int) $claim['claim_id'] ?>"
-                >
-
-                <button type="submit">
-
-                    Cancel Claim
-
-                </button>
-
-            </form>
-
-
-        <!-- Approved claim -->
-
-        <?php elseif (
-            $claim['claim_status'] === 'approved'
-        ): ?>
-
-            <?php if (
-                $claim['item_status'] === 'returned'
-            ): ?>
-
-                <p class="claim-notice">
-
+            <?php if ($itemStatus === 'returned'): ?>
+                <div class="claim-message" style="margin-top:18px;">
                     Your item has been successfully returned.
+                </div>
 
-                </p>
-
-            <?php elseif (
-                $claim['item_status'] === 'claimed'
-            ): ?>
-
-                <p class="claim-notice">
-
+            <?php elseif ($itemStatus === 'claimed'): ?>
+                <div class="claim-notice">
                     Your claim has been approved.
                     Contact campus staff to collect your item.
+                </div>
 
-                </p>
-
+            <?php else: ?>
+                <div class="claim-notice">
+                    Your ownership claim has been approved.
+                    Contact campus staff for further assistance.
+                </div>
             <?php endif; ?>
 
+        <!-- Rejected -->
 
-        <!-- Rejected claim -->
-
-        <?php elseif (
-            $claim['claim_status'] === 'rejected'
-        ): ?>
-
-            <p class="claim-notice">
-
+        <?php elseif ($status === 'rejected'): ?>
+            <div class="claim-notice">
                 Your claim was not approved.
                 Contact campus staff if you need assistance.
+            </div>
 
-            </p>
+        <!-- Cancelled -->
 
+        <?php elseif ($status === 'cancelled'): ?>
+            <div class="claim-notice">
+                <?php if ($itemStatus === 'expired'): ?>
+                    This claim was cancelled and the item
+                    report has expired.
 
-        <!-- Cancelled claim -->
+                <?php elseif ($itemStatus === 'closed'): ?>
+                    This claim was cancelled and the item
+                    report has been closed.
 
-        <?php elseif (
-            $claim['claim_status'] === 'cancelled'
-        ): ?>
-
-            <p class="claim-notice">
-
-                This claim has been cancelled.
-
-            </p>
-
+                <?php else: ?>
+                    This claim has been cancelled.
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
 
+        <!-- Actions -->
 
-        <?php if ($claim['item_status'] === 'active'): ?>
+        <div class="claim-actions">
 
-            <p>
-
-                <a href="item-detail.php?id=<?= (int) $claim['item_id'] ?>">
+            <?php if ($canViewItem): ?>
+                <a href="item-detail.php?id=<?= (int) $claim['item_id'] ?>"
+                   class="app-btn app-btn-secondary">
 
                     View Item Details
-
                 </a>
+            <?php endif; ?>
 
-            </p>
+            <?php if ($status === 'pending'): ?>
+                <form method="post"
+                      action="my-claims.php"
+                      onsubmit="return confirm('Cancel this ownership claim?');">
 
-        <?php endif; ?>
+                    <?= csrf_field() ?>
 
+                    <input type="hidden"
+                           name="claim_id"
+                           value="<?= (int) $claim['claim_id'] ?>">
+
+                    <button type="submit" class="app-btn app-btn-danger">
+                        Cancel Claim
+                    </button>
+                </form>
+            <?php endif; ?>
+
+        </div>
     </section>
 
 <?php endforeach; ?>
 
-
-<p>
-
-    <a href="listings.php">
-
-        Back to Listings
-
-    </a>
-
-</p>
-
+<a href="listings.php" class="claim-back">
+    &larr; Back to Listings
+</a>
 
 <?php claim_footer(); ?>

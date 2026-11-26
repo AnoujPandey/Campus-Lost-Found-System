@@ -1,24 +1,32 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
-require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/claim-access.php';
 
 $viewer = current_user();
 $itemModel = new Item($pdo);
 
-// Safely display dynamic content
-function e($value): string
-{
-    return htmlspecialchars(
-        (string) $value,
-        ENT_QUOTES | ENT_SUBSTITUTE,
-        'UTF-8'
-    );
+// Verify account and role
+$isStaff = false;
+
+if ($viewer) {
+    try {
+        $actor = claim_actor($pdo, (int) $viewer['user_id']);
+
+        $isStaff = in_array(
+            $actor['role_name'],
+            ['staff', 'admin'],
+            true
+        );
+    } catch (DomainException $e) {
+        $viewer = null;
+    }
 }
 
-// Get search filters
+// Retrieve search filters
 $filters = [
     'keyword' => isset($_GET['keyword']) && is_string($_GET['keyword'])
         ? trim($_GET['keyword']) : '',
@@ -33,66 +41,121 @@ $filters = [
         ? $_GET['location_id'] : ''
 ];
 
-// Search items
+if (!in_array($filters['type'], ['', 'lost', 'found'], true)) {
+    $filters['type'] = '';
+}
+
+// Retrieve active items
 $items = $itemModel->search($filters);
 
-// Load dropdown options
+// Load category options
 $categories = $pdo->query(
     "SELECT category_id, category_name
      FROM categories
      ORDER BY category_name"
 )->fetchAll();
 
+// Load location options
 $locations = $pdo->query(
     "SELECT location_id, location_name
      FROM locations
      ORDER BY location_name"
 )->fetchAll();
 
-// Check staff permissions for navigation
-$isStaff = $viewer && in_array(
-    $viewer['role'] ?? '',
-    ['admin', 'staff'],
-    true
-);
+$message = claim_take_flash();
 
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
 
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Browse Items | Campus Lost & Found</title>
+    <title>Browse Items | Campus Lost &amp; Found</title>
 
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
     <link rel="stylesheet" href="assets/css/forms.css">
     <link rel="stylesheet" href="assets/css/app.css">
+
+    <style>
+        .listing-staff-nav {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px 0;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .listing-staff-label {
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-right: 6px;
+        }
+
+        .listing-staff-nav a {
+            display: inline-block;
+            padding: 8px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #334155;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .listing-staff-nav a:hover {
+            background: #eff6ff;
+            color: #2563eb;
+            border-color: #bfdbfe;
+        }
+
+        .listing-message {
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .listing-staff-label {
+                width: 100%;
+            }
+
+            .listing-staff-nav a {
+                flex: 1;
+                text-align: center;
+            }
+        }
+    </style>
 </head>
 
 <body class="app-page">
 
-<!-- ================= HEADER ================= -->
+<!-- Application header -->
 
 <header class="app-header">
-
     <div class="app-container">
 
         <div class="app-header-inner">
-
             <div class="app-brand">
-
                 <div class="app-logo">LF</div>
 
                 <div>
-                    <h1>Campus Lost & Found</h1>
+                    <h1>Campus Lost &amp; Found</h1>
                     <p>Dong-Eui University</p>
                 </div>
-
             </div>
 
             <div class="app-user">
@@ -100,7 +163,7 @@ $isStaff = $viewer && in_array(
                 <?php if ($viewer): ?>
 
                     <span>
-                        <?= e($viewer['full_name']) ?>
+                        <?= claim_e($viewer['full_name']) ?>
                     </span>
 
                     <a href="profile.php"
@@ -109,14 +172,12 @@ $isStaff = $viewer && in_array(
                     </a>
 
                     <form method="post" action="logout.php">
-
                         <?= csrf_field() ?>
 
                         <button type="submit"
                                 class="app-btn app-btn-secondary">
                             Log out
                         </button>
-
                     </form>
 
                 <?php else: ?>
@@ -126,18 +187,15 @@ $isStaff = $viewer && in_array(
                         Log in
                     </a>
 
-                    <a href="register.php"
-                       class="app-btn">
+                    <a href="register.php" class="app-btn">
                         Register
                     </a>
 
                 <?php endif; ?>
-
             </div>
-
         </div>
 
-        <!-- ================= NAVIGATION ================= -->
+        <!-- Main navigation -->
 
         <nav class="app-nav" aria-label="Main navigation">
 
@@ -157,50 +215,88 @@ $isStaff = $viewer && in_array(
             </a>
 
             <?php if ($viewer): ?>
-
                 <a href="my-claims.php">
                     My Claims
                 </a>
-
             <?php endif; ?>
 
             <a href="report-lost.php">
                 + Report Lost
             </a>
 
-            <a href="report-found.php"
-               class="app-nav-primary">
+            <a href="report-found.php" class="app-nav-primary">
                 + Report Found
             </a>
 
         </nav>
 
-    </div>
+        <!-- Staff management navigation -->
 
+        <?php if ($isStaff): ?>
+
+            <nav class="listing-staff-nav"
+                 aria-label="Staff management navigation">
+
+                <span class="listing-staff-label">
+                    Staff Management
+                </span>
+
+                <?php if (is_file(__DIR__ . '/staff/claims.php')): ?>
+                    <a href="staff/claims.php">
+                        Staff Claims
+                    </a>
+                <?php endif; ?>
+
+                <?php if (is_file(__DIR__ . '/staff/items.php')): ?>
+                    <a href="staff/items.php">
+                        Returns &amp; Expiry
+                    </a>
+                <?php endif; ?>
+
+                <?php if (is_file(__DIR__ . '/staff/activity-logs.php')): ?>
+                    <a href="staff/activity-logs.php">
+                        Activity Logs
+                    </a>
+                <?php endif; ?>
+
+            </nav>
+
+        <?php endif; ?>
+
+    </div>
 </header>
 
-<!-- ================= MAIN CONTENT ================= -->
+<!-- Main content -->
 
 <main class="app-container app-main">
 
+    <?php if ($message !== ''): ?>
+        <div class="listing-message" role="status">
+            <?= claim_e($message) ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if (($_GET['closed'] ?? '') === '1'): ?>
+        <div class="listing-message" role="status">
+            Your report has been closed.
+            Any remaining pending claims have been cancelled.
+        </div>
+    <?php endif; ?>
+
     <div class="app-section-heading">
-
         <div>
-
             <h2>Available Items</h2>
 
             <p>
                 Find your lost belongings or help someone
                 recover theirs.
             </p>
-
         </div>
-
     </div>
 
-    <!-- ================= SEARCH FILTERS ================= -->
+    <!-- Search and filters -->
 
-    <form method="GET"
+    <form method="get"
           action="listings.php"
           class="app-filters">
 
@@ -209,11 +305,10 @@ $isStaff = $viewer && in_array(
             name="keyword"
             aria-label="Search items"
             placeholder="Search items..."
-            value="<?= e($filters['keyword']) ?>"
+            value="<?= claim_e($filters['keyword']) ?>"
         >
 
         <select name="type" aria-label="Item type">
-
             <option value="">All Types</option>
 
             <option value="lost"
@@ -225,11 +320,9 @@ $isStaff = $viewer && in_array(
                 <?= $filters['type'] === 'found' ? 'selected' : '' ?>>
                 Found
             </option>
-
         </select>
 
         <select name="category_id" aria-label="Category">
-
             <option value="">All Categories</option>
 
             <?php foreach ($categories as $category): ?>
@@ -241,15 +334,13 @@ $isStaff = $viewer && in_array(
                         (string) $category['category_id']
                         ? 'selected' : '' ?>
                 >
-                    <?= e($category['category_name']) ?>
+                    <?= claim_e($category['category_name']) ?>
                 </option>
 
             <?php endforeach; ?>
-
         </select>
 
         <select name="location_id" aria-label="Location">
-
             <option value="">All Locations</option>
 
             <?php foreach ($locations as $location): ?>
@@ -261,11 +352,10 @@ $isStaff = $viewer && in_array(
                         (string) $location['location_id']
                         ? 'selected' : '' ?>
                 >
-                    <?= e($location['location_name']) ?>
+                    <?= claim_e($location['location_name']) ?>
                 </option>
 
             <?php endforeach; ?>
-
         </select>
 
         <button type="submit" class="app-btn">
@@ -276,25 +366,20 @@ $isStaff = $viewer && in_array(
            class="app-btn app-btn-secondary">
             Clear
         </a>
-
     </form>
 
-    <!-- ================= RESULTS COUNT ================= -->
+    <!-- Results count -->
 
     <p class="app-result-count">
-
         Showing <?= count($items) ?>
-
         <?= count($items) === 1 ? 'item' : 'items' ?>
-
     </p>
 
-    <!-- ================= ITEM LISTINGS ================= -->
+    <!-- Empty state -->
 
-    <?php if (empty($items)): ?>
+    <?php if (!$items): ?>
 
         <div class="app-empty">
-
             <h3>No matching items found</h3>
 
             <p>
@@ -305,10 +390,11 @@ $isStaff = $viewer && in_array(
                class="app-btn app-btn-secondary">
                 Browse All Items
             </a>
-
         </div>
 
     <?php else: ?>
+
+        <!-- Item cards -->
 
         <div class="app-items-grid">
 
@@ -316,7 +402,7 @@ $isStaff = $viewer && in_array(
 
                 <article class="app-item-card">
 
-                    <!-- Item image -->
+                    <!-- Item photograph -->
 
                     <?php if (!empty($item['image_path'])): ?>
 
@@ -324,7 +410,7 @@ $isStaff = $viewer && in_array(
                             src="image.php?file=<?= rawurlencode(
                                 basename($item['image_path'])
                             ) ?>"
-                            alt="<?= e($item['item_name']) ?>"
+                            alt="<?= claim_e($item['item_name']) ?>"
                             loading="lazy"
                         >
 
@@ -341,78 +427,62 @@ $isStaff = $viewer && in_array(
                         <!-- Item badges -->
 
                         <div class="app-badges">
+                            <span class="app-badge app-badge-<?= $item['item_type'] === 'found' ? 'found' : 'lost' ?>">
 
-                            <span class="app-badge app-badge-<?=
-                                $item['item_type'] === 'found'
-                                ? 'found' : 'lost'
-                            ?>">
-                                <?= e(ucfirst($item['item_type'])) ?>
+                                <?= claim_e(ucfirst($item['item_type'])) ?>
+
                             </span>
 
                             <span class="app-badge">
-                                <?= e($item['category_name']) ?>
+                                <?= claim_e($item['category_name']) ?>
                             </span>
-
                         </div>
 
-                        <!-- Item title -->
+                        <!-- Item name -->
 
                         <h3>
-
-                            <a href="item-detail.php?id=<?=
-                                (int) $item['item_id']
-                            ?>">
-                                <?= e($item['item_name']) ?>
+                            <a href="item-detail.php?id=<?= (int) $item['item_id'] ?>">
+                                <?= claim_e($item['item_name']) ?>
                             </a>
-
                         </h3>
 
-                        <!-- Item description -->
+                        <!-- Description -->
 
                         <p class="app-item-description">
-                            <?= e($item['description'] ?? '') ?>
+                            <?= claim_e($item['description'] ?? '') ?>
                         </p>
 
-                        <!-- Item information -->
+                        <!-- Item metadata -->
 
                         <div class="app-item-meta">
-
                             <div>
                                 <strong>Location:</strong>
-                                <?= e($item['location_name']) ?>
+                                <?= claim_e($item['location_name']) ?>
                             </div>
 
                             <div>
                                 <strong>Date:</strong>
-                                <?= e($item['date_lost_found']) ?>
+                                <?= claim_e($item['date_lost_found']) ?>
                             </div>
 
                             <div>
                                 <strong>Status:</strong>
-                                <?= e(ucfirst(
-                                    $item['item_status'] ?? 'active'
-                                )) ?>
+                                <?= claim_e(ucfirst($item['item_status'])) ?>
                             </div>
-
                         </div>
 
-                        <!-- View details -->
+                        <!-- Item actions -->
 
                         <div class="app-item-footer">
-
                             <a
-                                href="item-detail.php?id=<?=
-                                    (int) $item['item_id']
-                                ?>"
+                                href="item-detail.php?id=<?= (int) $item['item_id'] ?>"
                                 class="app-btn app-btn-secondary"
                             >
                                 View Details &rarr;
                             </a>
-
                         </div>
 
                     </div>
-
                 </article>
 
             <?php endforeach; ?>
@@ -423,13 +493,11 @@ $isStaff = $viewer && in_array(
 
 </main>
 
-<!-- ================= FOOTER ================= -->
+<!-- Application footer -->
 
 <footer class="app-footer">
-
     &copy; <?= date('Y') ?> Campus Lost &amp; Found
     &middot; Dong-Eui University
-
 </footer>
 
 </body>

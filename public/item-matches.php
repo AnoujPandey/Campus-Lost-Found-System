@@ -7,7 +7,6 @@ require_once __DIR__ . '/../models/Item.php';
 require_once __DIR__ . '/../models/ItemMatcher.php';
 require_once __DIR__ . '/../includes/claim-layout.php';
 
-// Require authentication
 $actor = claim_require($pdo);
 
 $isStaff = in_array(
@@ -18,7 +17,6 @@ $isStaff = in_array(
 
 $itemModel = new Item($pdo);
 $matcher = new ItemMatcher($pdo);
-
 $error = '';
 
 // Validate item ID
@@ -36,12 +34,8 @@ if (!$item || (!$isStaff && $item['item_status'] !== 'active')) {
     exit('Item not found.');
 }
 
-// =========================================
 // Process staff actions
-// =========================================
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
     claim_post();
 
     if (!$isStaff) {
@@ -50,27 +44,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-
         $action = $_POST['action'] ?? '';
+        $staffId = (int) $actor['user_id'];
 
         if ($action === 'confirm') {
-
             $candidateId = claim_id(
                 $_POST['candidate_id'] ?? null
             );
 
             $lostId = $item['item_type'] === 'lost'
-                ? $itemId
-                : $candidateId;
+                ? $itemId : $candidateId;
 
             $foundId = $item['item_type'] === 'found'
-                ? $itemId
-                : $candidateId;
+                ? $itemId : $candidateId;
 
             $matchId = $matcher->confirmMatch(
                 $lostId,
                 $foundId,
-                (int) $actor['user_id']
+                $staffId
             );
 
             claim_flash(
@@ -78,12 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
         } elseif ($action === 'remove') {
+            $matchId = claim_id($_POST['match_id'] ?? null);
 
-            $matchId = claim_id(
-                $_POST['match_id'] ?? null
-            );
-
-            // Ensure the match belongs to this report
+            // Verify that this match belongs to the report
             $existing = $matcher->getConfirmedForItem($itemId);
 
             $allowedIds = array_map(
@@ -95,23 +83,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new DomainException('Match not found.');
             }
 
-            $matcher->removeMatch(
-                $matchId,
-                (int) $actor['user_id']
-            );
+            $matcher->removeMatch($matchId, $staffId);
 
             claim_flash('Match removed successfully.');
 
         } else {
-
             throw new InvalidArgumentException('Invalid action.');
-
         }
 
         claim_redirect('item-matches.php?id=' . $itemId);
 
     } catch (Throwable $e) {
-
         $error = claim_error($e);
     }
 }
@@ -120,17 +102,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $confirmed = $matcher->getConfirmedForItem($itemId);
 $suggestions = $matcher->findMatches($itemId);
 
-// Exclude already confirmed pairs from suggestions
+// Protect inactive matched reports
+if (!$isStaff) {
+    $confirmed = array_values(array_filter(
+        $confirmed,
+        static fn(array $match): bool =>
+            $match['lost_status'] === 'active' &&
+            $match['found_status'] === 'active'
+    ));
+}
+
+// Remove confirmed pairs from suggestions
 $confirmedIds = [];
 
 foreach ($confirmed as $match) {
-
     $confirmedIds[] = $item['item_type'] === 'lost'
         ? (int) $match['found_item_id']
         : (int) $match['lost_item_id'];
 }
 
-$suggestions = array_filter(
+$suggestions = array_values(array_filter(
     $suggestions,
     static fn(array $candidate): bool =>
         !in_array(
@@ -138,20 +129,13 @@ $suggestions = array_filter(
             $confirmedIds,
             true
         )
-);
+));
 
 claim_header('Item matching');
 
 ?>
 
 <style>
-
-    .matching-intro {
-        color: #64748b;
-        font-size: 14px;
-        margin-bottom: 22px;
-    }
-
     .matching-section-title {
         margin: 26px 0 14px;
     }
@@ -159,8 +143,8 @@ claim_header('Item matching');
     .matching-row {
         display: grid;
         grid-template-columns: 130px minmax(0, 1fr);
-        align-items: start;
         gap: 20px;
+        align-items: start;
     }
 
     .matching-image {
@@ -171,10 +155,10 @@ claim_header('Item matching');
     }
 
     .matching-image img {
+        display: block;
         width: 100%;
         height: 130px;
         object-fit: contain;
-        display: block;
     }
 
     .matching-placeholder {
@@ -195,8 +179,8 @@ claim_header('Item matching');
 
     .matching-score {
         display: flex;
-        align-items: center;
         justify-content: space-between;
+        align-items: center;
         margin: 18px 0 8px;
         font-size: 13px;
     }
@@ -268,11 +252,10 @@ claim_header('Item matching');
 
     .matching-empty {
         text-align: center;
-        padding: 35px 20px;
+        padding: 30px 20px;
     }
 
     @media (max-width: 600px) {
-
         .matching-row,
         .matching-pair {
             grid-template-columns: 1fr;
@@ -291,47 +274,34 @@ claim_header('Item matching');
             width: 100%;
         }
     }
-
 </style>
 
-<a class="claim-back"
-   href="<?= $item['item_status'] === 'active'
-       ? 'item-detail.php?id=' . $itemId
-       : 'listings.php' ?>">
-
-    &larr; Back
-
+<a class="claim-back" href="item-detail.php?id=<?= $itemId ?>">
+    &larr; Back to Item Details
 </a>
 
-<p class="matching-intro">
+<p class="claim-muted">
     Discover related lost and found reports using
     the automatic matching system.
 </p>
 
 <?php if ($error !== ''): ?>
-
     <div class="claim-error" role="alert">
         <?= claim_e($error) ?>
     </div>
-
 <?php endif; ?>
 
 <!-- Original report -->
 
 <section class="claim-card">
-
     <div class="app-badges">
-
-        <span class="app-badge app-badge-<?=
-            $item['item_type'] === 'lost' ? 'lost' : 'found'
-        ?>">
+        <span class="app-badge app-badge-<?= $item['item_type'] === 'lost' ? 'lost' : 'found' ?>">
             <?= claim_e(ucfirst($item['item_type'])) ?>
         </span>
 
         <span class="app-badge">
             <?= claim_e(ucfirst($item['item_status'])) ?>
         </span>
-
     </div>
 
     <h2 style="margin-top:12px;">
@@ -339,23 +309,11 @@ claim_header('Item matching');
     </h2>
 
     <div class="matching-meta">
-
         <span>Report #<?= $itemId ?></span>
-
-        <span>
-            Category: <?= claim_e($item['category_name']) ?>
-        </span>
-
-        <span>
-            Location: <?= claim_e($item['location_name']) ?>
-        </span>
-
-        <span>
-            Date: <?= claim_e($item['date_lost_found']) ?>
-        </span>
-
+        <span>Category: <?= claim_e($item['category_name']) ?></span>
+        <span>Location: <?= claim_e($item['location_name']) ?></span>
+        <span>Date: <?= claim_e($item['date_lost_found']) ?></span>
     </div>
-
 </section>
 
 <!-- Confirmed matches -->
@@ -363,31 +321,31 @@ claim_header('Item matching');
 <h2 class="matching-section-title">Confirmed matches</h2>
 
 <?php if (!$confirmed): ?>
-
     <section class="claim-card matching-empty">
-
         <h3>No confirmed matches</h3>
 
         <p class="claim-muted">
-            Staff have not confirmed a match for this report.
+            No confirmed matches are currently available
+            for this report.
         </p>
-
     </section>
-
 <?php endif; ?>
 
 <?php foreach ($confirmed as $match): ?>
 
-    <section class="claim-card matching-confirmed">
+    <?php
+    $canRemove = $isStaff &&
+        !in_array($match['lost_status'], ['claimed', 'returned'], true) &&
+        !in_array($match['found_status'], ['claimed', 'returned'], true);
+    ?>
 
+    <section class="claim-card matching-confirmed">
         <h3>
             Confirmed match #<?= (int) $match['match_id'] ?>
         </h3>
 
         <div class="matching-pair">
-
             <div class="matching-pair-item">
-
                 <span class="app-badge app-badge-lost">
                     Lost report
                 </span>
@@ -402,18 +360,14 @@ claim_header('Item matching');
                     <?= claim_e(ucfirst($match['lost_status'])) ?>
                 </p>
 
-                <?php if ($match['lost_status'] === 'active'): ?>
-
+                <?php if ($isStaff || $match['lost_status'] === 'active'): ?>
                     <a href="item-detail.php?id=<?= (int) $match['lost_item_id'] ?>">
                         View lost report
                     </a>
-
                 <?php endif; ?>
-
             </div>
 
             <div class="matching-pair-item">
-
                 <span class="app-badge app-badge-found">
                     Found report
                 </span>
@@ -428,54 +382,37 @@ claim_header('Item matching');
                     <?= claim_e(ucfirst($match['found_status'])) ?>
                 </p>
 
-                <?php if ($match['found_status'] === 'active'): ?>
-
+                <?php if ($isStaff || $match['found_status'] === 'active'): ?>
                     <a href="item-detail.php?id=<?= (int) $match['found_item_id'] ?>">
                         View found report
                     </a>
-
                 <?php endif; ?>
-
             </div>
-
         </div>
 
         <p class="claim-muted">
             Confirmed on <?= claim_e($match['created_at']) ?>
         </p>
 
-        <?php if (
-            $isStaff &&
-            !in_array($match['lost_status'], ['claimed', 'returned'], true) &&
-            !in_array($match['found_status'], ['claimed', 'returned'], true)
-        ): ?>
-
+        <?php if ($canRemove): ?>
             <div class="matching-actions">
-
                 <form method="post"
                       onsubmit="return confirm('Remove this confirmed match?');">
 
                     <?= csrf_field() ?>
 
-                    <input type="hidden"
-                           name="action"
-                           value="remove">
+                    <input type="hidden" name="action" value="remove">
 
                     <input type="hidden"
                            name="match_id"
                            value="<?= (int) $match['match_id'] ?>">
 
-                    <button type="submit"
-                            class="app-btn app-btn-danger">
+                    <button type="submit" class="app-btn app-btn-danger">
                         Remove Match
                     </button>
-
                 </form>
-
             </div>
-
         <?php endif; ?>
-
     </section>
 
 <?php endforeach; ?>
@@ -485,25 +422,19 @@ claim_header('Item matching');
 <h2 class="matching-section-title">Suggested matches</h2>
 
 <div class="claim-notice">
-
     Similarity scores are calculated automatically.
     A high score does not establish ownership.
-    All confirmed matches require staff verification.
-
+    All matches require staff verification.
 </div>
 
 <?php if (!$suggestions): ?>
-
     <section class="claim-card matching-empty">
-
         <h3>No additional matches found</h3>
 
         <p class="claim-muted">
             New eligible reports may produce future suggestions.
         </p>
-
     </section>
-
 <?php endif; ?>
 
 <?php foreach ($suggestions as $candidate): ?>
@@ -513,35 +444,25 @@ claim_header('Item matching');
     ?>
 
     <section class="claim-card">
-
         <div class="matching-row">
-
             <div class="matching-image">
-
                 <?php if (!empty($candidate['image_path'])): ?>
-
                     <img
                         src="image.php?file=<?= rawurlencode(
                             basename($candidate['image_path'])
                         ) ?>"
                         alt="<?= claim_e($candidate['item_name']) ?>"
+                        loading="lazy"
                     >
-
                 <?php else: ?>
-
                     <div class="matching-placeholder">
                         No photo available
                     </div>
-
                 <?php endif; ?>
-
             </div>
 
             <div>
-
-                <span class="app-badge app-badge-<?=
-                    $candidate['item_type'] === 'lost' ? 'lost' : 'found'
-                ?>">
+                <span class="app-badge app-badge-<?= $candidate['item_type'] === 'lost' ? 'lost' : 'found' ?>">
                     <?= claim_e(ucfirst($candidate['item_type'])) ?>
                 </span>
 
@@ -550,7 +471,6 @@ claim_header('Item matching');
                 </h2>
 
                 <div class="matching-meta">
-
                     <span>
                         Category: <?= claim_e($candidate['category_name']) ?>
                     </span>
@@ -562,19 +482,13 @@ claim_header('Item matching');
                     <span>
                         Date: <?= claim_e($candidate['date_lost_found']) ?>
                     </span>
-
                 </div>
-
             </div>
-
         </div>
 
         <div class="matching-score">
-
             <span>Similarity score</span>
-
             <strong><?= $score ?>/100</strong>
-
         </div>
 
         <div class="matching-track"
@@ -587,40 +501,29 @@ claim_header('Item matching');
             <div class="matching-fill"
                  style="width:<?= $score ?>%;">
             </div>
-
         </div>
 
         <div class="matching-reasons">
-
             <?php foreach ($candidate['match_reasons'] as $reason): ?>
-
                 <span class="matching-reason">
                     <?= claim_e($reason) ?>
                 </span>
-
             <?php endforeach; ?>
-
         </div>
 
         <div class="matching-actions">
-
             <a href="item-detail.php?id=<?= (int) $candidate['item_id'] ?>"
                class="app-btn app-btn-secondary">
-
                 View Details
-
             </a>
 
             <?php if ($isStaff && !$confirmed): ?>
-
                 <form method="post"
                       onsubmit="return confirm('Confirm this lost and found pair?');">
 
                     <?= csrf_field() ?>
 
-                    <input type="hidden"
-                           name="action"
-                           value="confirm">
+                    <input type="hidden" name="action" value="confirm">
 
                     <input type="hidden"
                            name="candidate_id"
@@ -629,13 +532,9 @@ claim_header('Item matching');
                     <button type="submit" class="app-btn">
                         Confirm Match
                     </button>
-
                 </form>
-
             <?php endif; ?>
-
         </div>
-
     </section>
 
 <?php endforeach; ?>
