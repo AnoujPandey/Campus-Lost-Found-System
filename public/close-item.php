@@ -1,14 +1,33 @@
 <?php
+
+declare(strict_types=1);
+
 require_once __DIR__ . '/../config/db.php';
-require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../models/Item.php';
-require_login('login.php');
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verify_csrf_token($_POST['csrf_token'] ?? null)) {
-    http_response_code(400); exit('Invalid request.');
+require_once __DIR__ . '/../includes/claim-access.php';
+
+$actor = claim_require($pdo);
+
+claim_post();
+
+try {
+    $itemId = claim_id($_POST['item_id'] ?? null);
+    $userId = (int) $actor['user_id'];
+
+    $itemModel = new Item($pdo);
+
+    if (!$itemModel->closeOwned($itemId, $userId)) {
+        http_response_code(403);
+        exit('You cannot close this item.');
+    }
+
+    claim_redirect('listings.php?closed=1');
+
+} catch (InvalidArgumentException $e) {
+    http_response_code(400);
+    exit(claim_e($e->getMessage()));
+
+} catch (Throwable $e) {
+    http_response_code(500);
+    exit(claim_e(claim_error($e)));
 }
-$id = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
-if (!$id || !(new Item($pdo))->closeOwned((int)$id, (int)current_user()['user_id'])) {
-    http_response_code(403); exit('You cannot close this item.');
-}
-header('Location: listings.php?closed=1'); exit;
