@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
-require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/claim-layout.php';
 
 $viewer = current_user();
 $itemModel = new Item($pdo);
@@ -18,579 +17,505 @@ if (!$itemId || $itemId < 1) {
     exit('Invalid item ID.');
 }
 
-// Retrieve item details
+// Retrieve item
 $item = $itemModel->findById($itemId);
 
-if (!$item || $item['item_status'] !== 'active') {
+if (!$item) {
     http_response_code(404);
     exit('Item not found.');
 }
 
-// Escape dynamic output
-function e($value): string
-{
-    return htmlspecialchars(
-        (string) $value,
-        ENT_QUOTES | ENT_SUBSTITUTE,
-        'UTF-8'
-    );
+// Verify account and role using the database
+$isStaff = false;
+
+if ($viewer) {
+    try {
+        $actor = claim_actor($pdo, (int) $viewer['user_id']);
+
+        $isStaff = in_array(
+            $actor['role_name'],
+            ['staff', 'admin'],
+            true
+        );
+    } catch (DomainException $e) {
+        $viewer = null;
+    }
 }
 
-// Check ownership
+// Determine ownership and report status
+$isActive = $item['item_status'] === 'active';
+$isFound = $item['item_type'] === 'found';
+
 $isOwner = $viewer &&
     (int) $viewer['user_id'] === (int) $item['user_id'];
 
-$isFound = $item['item_type'] === 'found';
+// Check whether the viewer is the approved claimant
+$isApprovedClaimant = false;
 
-// Check whether the found item is overdue
+if (
+    $viewer &&
+    $isFound &&
+    in_array($item['item_status'], ['claimed', 'returned'], true)
+) {
+    $stmt = $pdo->prepare(
+        "SELECT 1 FROM claims
+         WHERE item_id = ?
+           AND claimant_id = ?
+           AND claim_status = 'approved'
+         LIMIT 1"
+    );
+
+    $stmt->execute([
+        $itemId,
+        (int) $viewer['user_id']
+    ]);
+
+    $isApprovedClaimant = (bool) $stmt->fetchColumn();
+}
+
+// Protect inactive reports
+if (!$isActive && !$isOwner && !$isStaff && !$isApprovedClaimant) {
+    http_response_code(404);
+    exit('Item not found.');
+}
+
+// Check expiry eligibility
 $isOverdue = false;
 
-if ($isFound) {
+if ($isFound && $isActive) {
     $stmt = $pdo->prepare(
         "SELECT 1 FROM items
          WHERE item_id = ?
-         AND created_at <= NOW() - INTERVAL 30 DAY"
+           AND created_at <= NOW() - INTERVAL 30 DAY"
     );
 
     $stmt->execute([$itemId]);
-
     $isOverdue = (bool) $stmt->fetchColumn();
 }
 
-$canClaim = $isFound && !$isOwner && !$isOverdue;
+$canClaim = $isActive && $isFound && !$isOwner && !$isOverdue;
+
+$reportedDate = date(
+    'F j, Y',
+    strtotime($item['date_lost_found'])
+);
+
+claim_header('Item details');
 
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
+<style>
+    .detail-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 28px;
+        align-items: start;
+    }
 
-<head>
+    .detail-image {
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        overflow: hidden;
+    }
 
-    <meta charset="UTF-8">
+    .detail-image img {
+        display: block;
+        width: 100%;
+        height: 300px;
+        object-fit: contain;
+    }
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
+    .detail-placeholder {
+        min-height: 240px;
+        display: grid;
+        place-items: center;
+        color: #64748b;
+        font-size: 13px;
+    }
 
-    <title><?= e($item['item_name']) ?> | Campus Lost &amp; Found</title>
+    .detail-title {
+        margin: 14px 0 6px;
+        overflow-wrap: anywhere;
+    }
 
-    <link rel="stylesheet" href="assets/css/style.css">
-    <link rel="stylesheet" href="assets/css/layout.css">
-    <link rel="stylesheet" href="assets/css/forms.css">
-    <link rel="stylesheet" href="assets/css/app.css">
+    .detail-reference {
+        color: #64748b;
+        font-size: 12px;
+        margin-bottom: 20px;
+    }
 
-    <style>
+    .detail-info {
+        display: grid;
+        gap: 15px;
+        margin-top: 20px;
+    }
 
-        .detail-wrapper {
-            max-width: 1000px;
-            margin: 0 auto;
-        }
+    .detail-info-row {
+        display: grid;
+        gap: 4px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #e2e8f0;
+    }
 
-        .detail-back {
-            display: inline-block;
-            margin-bottom: 20px;
-            font-size: 13px;
-            font-weight: 600;
-        }
+    .detail-label {
+        color: #64748b;
+        font-size: 12px;
+    }
 
+    .detail-value {
+        color: #1e293b;
+        font-size: 14px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .detail-description {
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .detail-description p {
+        color: #475569;
+        line-height: 1.8;
+        overflow-wrap: anywhere;
+    }
+
+    .detail-action-panel p {
+        color: #64748b;
+        margin: 8px 0 18px;
+        font-size: 13px;
+    }
+
+    .detail-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .detail-actions form {
+        margin: 0;
+    }
+
+    .detail-match-panel {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .detail-match-icon {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        flex-shrink: 0;
+        background: #eff6ff;
+        color: #2563eb;
+        border-radius: 10px;
+        font-size: 24px;
+    }
+
+    .detail-claim-panel {
+        border-left: 4px solid #2563eb;
+    }
+
+    .detail-expiry-notice {
+        margin-top: 20px;
+        padding: 14px 16px;
+        border: 1px solid #fde68a;
+        border-radius: 8px;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 13px;
+    }
+
+    @media (max-width: 700px) {
         .detail-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-            gap: 28px;
-            align-items: start;
-        }
-
-        .detail-image {
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            overflow: hidden;
+            grid-template-columns: 1fr;
+            gap: 20px;
         }
 
         .detail-image img {
-            display: block;
-            width: 100%;
-            height: 300px;
-            object-fit: contain;
+            height: 240px;
         }
 
         .detail-placeholder {
-            min-height: 240px;
-            display: grid;
-            place-items: center;
-            color: #64748b;
-            font-size: 14px;
-        }
-
-        .detail-title {
-            margin: 14px 0 6px;
-        }
-
-        .detail-reference {
-            color: #64748b;
-            font-size: 12px;
-            margin-bottom: 20px;
-        }
-
-        .detail-info {
-            display: grid;
-            gap: 15px;
-            margin: 20px 0 0;
-        }
-
-        .detail-info-row {
-            display: grid;
-            gap: 3px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        .detail-label {
-            color: #64748b;
-            font-size: 12px;
-            font-weight: 500;
-        }
-
-        .detail-value {
-            color: #1e293b;
-            font-size: 14px;
-            font-weight: 550;
-            overflow-wrap: anywhere;
-        }
-
-        .detail-description {
-            margin-top: 24px;
-            padding-top: 20px;
-            border-top: 1px solid #e2e8f0;
-        }
-
-        .detail-description p {
-            color: #475569;
-            line-height: 1.8;
-            overflow-wrap: anywhere;
-        }
-
-        .detail-action-panel {
-            margin-top: 20px;
-        }
-
-        .detail-action-panel p {
-            color: #64748b;
-            margin: 8px 0 18px;
+            min-height: 160px;
         }
 
         .detail-actions {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 12px;
+            flex-direction: column;
+            align-items: stretch;
         }
 
-        .detail-actions form {
-            margin: 0;
+        .detail-actions .app-btn {
+            width: 100%;
         }
+    }
+</style>
 
-        @media (max-width: 700px) {
+<a href="listings.php" class="claim-back">
+    &larr; Back to listings
+</a>
 
-            .detail-grid {
-                grid-template-columns: 1fr;
-                gap: 20px;
-            }
+<!-- Item information -->
 
-            .detail-image img {
-                height: 240px;
-            }
-
-            .detail-placeholder {
-                min-height: 160px;
-            }
-
-            .detail-actions {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .detail-actions .app-btn {
-                width: 100%;
-            }
-        }
-
-    </style>
-
-</head>
-
-<body class="app-page">
-
-<!-- ================= HEADER ================= -->
-
-<header class="app-header">
-
-    <div class="app-container">
-
-        <div class="app-header-inner">
-
-            <div class="app-brand">
-
-                <div class="app-logo">LF</div>
-
-                <div>
-                    <h1>Campus Lost &amp; Found</h1>
-                    <p>Dong-Eui University</p>
+<section class="claim-card">
+    <div class="detail-grid">
+        <div class="detail-image">
+            <?php if (!empty($item['image_path'])): ?>
+                <img
+                    src="image.php?file=<?= rawurlencode(
+                        basename($item['image_path'])
+                    ) ?>"
+                    alt="<?= claim_e($item['item_name']) ?>"
+                >
+            <?php else: ?>
+                <div class="detail-placeholder">
+                    No photo available
                 </div>
-
-            </div>
-
-            <div class="app-user">
-
-                <?php if ($viewer): ?>
-
-                    <span>
-                        <?= e($viewer['full_name']) ?>
-                    </span>
-
-                    <a href="profile.php"
-                       class="app-btn app-btn-secondary">
-                        My Profile
-                    </a>
-
-                    <form method="post" action="logout.php">
-
-                        <?= csrf_field() ?>
-
-                        <button type="submit"
-                                class="app-btn app-btn-secondary">
-                            Log out
-                        </button>
-
-                    </form>
-
-                <?php else: ?>
-
-                    <a href="login.php"
-                       class="app-btn app-btn-secondary">
-                        Log in
-                    </a>
-
-                    <a href="register.php"
-                       class="app-btn">
-                        Register
-                    </a>
-
-                <?php endif; ?>
-
-            </div>
-
+            <?php endif; ?>
         </div>
 
-        <!-- Navigation -->
+        <div>
+            <div class="app-badges">
+                <span class="app-badge app-badge-<?= $isFound ? 'found' : 'lost' ?>">
+                    <?= claim_e(ucfirst($item['item_type'])) ?>
+                </span>
 
-        <nav class="app-nav" aria-label="Main navigation">
+                <span class="app-badge">
+                    <?= claim_e(ucfirst($item['item_status'])) ?>
+                </span>
+            </div>
 
-            <a href="listings.php">All Items</a>
+            <h2 class="detail-title">
+                <?= claim_e($item['item_name']) ?>
+            </h2>
 
-            <a href="listings.php?type=lost">
-                Lost Items
-            </a>
+            <p class="detail-reference">
+                Item reference #<?= str_pad(
+                    (string) $itemId, 3, '0', STR_PAD_LEFT
+                ) ?>
+            </p>
 
-            <a href="listings.php?type=found">
-                Found Items
-            </a>
+            <div class="detail-info">
+                <div class="detail-info-row">
+                    <span class="detail-label">Category</span>
+                    <span class="detail-value">
+                        <?= claim_e($item['category_name']) ?>
+                    </span>
+                </div>
 
-            <?php if ($viewer): ?>
+                <div class="detail-info-row">
+                    <span class="detail-label">
+                        <?= $isFound ? 'Found at' : 'Lost at' ?>
+                    </span>
+                    <span class="detail-value">
+                        <?= claim_e($item['location_name']) ?>
+                    </span>
+                </div>
 
-                <a href="my-claims.php">My Claims</a>
-
-            <?php endif; ?>
-
-            <a href="report-lost.php">
-                + Report Lost
-            </a>
-
-            <a href="report-found.php"
-               class="app-nav-primary">
-                + Report Found
-            </a>
-
-        </nav>
-
+                <div class="detail-info-row">
+                    <span class="detail-label">
+                        <?= $isFound ? 'Date found' : 'Date lost' ?>
+                    </span>
+                    <span class="detail-value">
+                        <?= claim_e($reportedDate) ?>
+                    </span>
+                </div>
+            </div>
+        </div>
     </div>
 
-</header>
+    <div class="detail-description">
+        <h3>Description</h3>
 
-<!-- ================= MAIN CONTENT ================= -->
+        <p>
+            <?= !empty($item['description'])
+                ? nl2br(claim_e($item['description']))
+                : 'No additional description provided.' ?>
+        </p>
+    </div>
 
-<main class="app-container app-main">
+    <?php if ($isOverdue): ?>
+        <div class="detail-expiry-notice">
+            This item has reached its 30-day unclaimed period
+            and is awaiting staff review.
+        </div>
+    <?php endif; ?>
+</section>
 
-    <div class="detail-wrapper">
+<!-- Item matching -->
 
-        <a href="listings.php" class="detail-back">
-            &larr; Back to listings
-        </a>
-
-        <!-- Item details -->
-
-        <section class="app-panel">
-
-            <div class="detail-grid">
-
-                <!-- Item photograph -->
-
-                <div class="detail-image">
-
-                    <?php if (!empty($item['image_path'])): ?>
-
-                        <img
-                            src="image.php?file=<?= rawurlencode(
-                                basename($item['image_path'])
-                            ) ?>"
-                            alt="<?= e($item['item_name']) ?>"
-                        >
-
-                    <?php else: ?>
-
-                        <div class="detail-placeholder">
-                            No photo available
-                        </div>
-
-                    <?php endif; ?>
-
-                </div>
-
-                <!-- Item information -->
-
-                <div>
-
-                    <div class="app-badges">
-
-                        <span class="app-badge app-badge-<?=
-                            $isFound ? 'found' : 'lost'
-                        ?>">
-                            <?= e(ucfirst($item['item_type'])) ?>
-                        </span>
-
-                        <span class="app-badge">
-                            <?= e(ucfirst($item['item_status'])) ?>
-                        </span>
-
-                    </div>
-
-                    <div class="detail-title">
-
-                        <h2><?= e($item['item_name']) ?></h2>
-
-                    </div>
-
-                    <p class="detail-reference">
-
-                        Item reference #<?= str_pad(
-                            (string) $itemId,
-                            3,
-                            '0',
-                            STR_PAD_LEFT
-                        ) ?>
-
-                    </p>
-
-                    <div class="detail-info">
-
-                        <div class="detail-info-row">
-
-                            <span class="detail-label">
-                                Category
-                            </span>
-
-                            <span class="detail-value">
-                                <?= e($item['category_name']) ?>
-                            </span>
-
-                        </div>
-
-                        <div class="detail-info-row">
-
-                            <span class="detail-label">
-                                <?= $isFound ? 'Found at' : 'Lost at' ?>
-                            </span>
-
-                            <span class="detail-value">
-                                <?= e($item['location_name']) ?>
-                            </span>
-
-                        </div>
-
-                        <div class="detail-info-row">
-
-                            <span class="detail-label">
-                                <?= $isFound ? 'Date found' : 'Date lost' ?>
-                            </span>
-
-                            <span class="detail-value">
-
-                                <?= e(date(
-                                    'F j, Y',
-                                    strtotime($item['date_lost_found'])
-                                )) ?>
-
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
+<?php if ($isStaff || ($isActive && !$isOverdue)): ?>
+    <section class="claim-card detail-action-panel">
+        <div class="detail-match-panel">
+            <div class="detail-match-icon" aria-hidden="true">
+                &#8644;
             </div>
 
-            <!-- Description -->
-
-            <div class="detail-description">
-
-                <h3>Description</h3>
+            <div>
+                <h3>Related item reports</h3>
 
                 <p>
-
-                    <?php if (!empty($item['description'])): ?>
-
-                        <?= nl2br(e($item['description'])) ?>
-
-                    <?php else: ?>
-
-                        No additional description provided.
-
-                    <?php endif; ?>
-
-                </p>
-
-            </div>
-
-        </section>
-
-        <!-- ================= ITEM ACTIONS ================= -->
-
-        <?php if ($isOwner): ?>
-
-            <section class="app-panel detail-action-panel">
-
-                <h3>Manage your report</h3>
-
-                <p>
-                    You are the person who submitted this report.
-                    You can edit or close it.
-                </p>
-
-                <div class="detail-actions">
-
-                    <a href="edit-item.php?id=<?= $itemId ?>"
-                       class="app-btn app-btn-secondary">
-
-                        Edit Report
-
-                    </a>
-
-                    <form method="post"
-                          action="close-item.php"
-                          onsubmit="return confirm('Close this report?');">
-
-                        <?= csrf_field() ?>
-
-                        <input
-                            type="hidden"
-                            name="item_id"
-                            value="<?= $itemId ?>"
-                        >
-
-                        <button type="submit"
-                                class="app-btn app-btn-danger">
-
-                            Close Report
-
-                        </button>
-
-                    </form>
-
-                </div>
-
-            </section>
-
-        <?php elseif ($canClaim): ?>
-
-            <section class="app-panel detail-action-panel">
-
-                <h3>Does this item belong to you?</h3>
-
-                <p>
-                    Submit an ownership claim with identifying details.
-                    Campus staff will review your claim before returning
-                    the item.
+                    Our automatic matching system compares reports
+                    using category, location, name, description
+                    and reported date.
                 </p>
 
                 <?php if ($viewer): ?>
-
-                    <a href="claim-item.php?id=<?= $itemId ?>"
-                       class="app-btn">
-
-                        Claim This Item
-
+                    <a href="item-matches.php?id=<?= $itemId ?>"
+                       class="app-btn app-btn-secondary">
+                        View Possible Matches
                     </a>
-
                 <?php else: ?>
-
-                    <a href="login.php" class="app-btn">
-
-                        Log in to Claim
-
+                    <a href="login.php" class="app-btn app-btn-secondary">
+                        Log in to View Matches
                     </a>
-
                 <?php endif; ?>
+            </div>
+        </div>
+    </section>
+<?php endif; ?>
 
-            </section>
+<!-- Inactive item status -->
 
-        <?php elseif ($isFound && $isOverdue): ?>
+<?php if (!$isActive): ?>
+    <section class="claim-card detail-action-panel">
+        <h3>Report status</h3>
 
-            <section class="app-panel detail-action-panel">
+        <?php if ($item['item_status'] === 'returned'): ?>
+            <div class="claim-message">
+                This item has been successfully returned.
+            </div>
 
-                <h3>Awaiting staff review</h3>
+        <?php elseif ($item['item_status'] === 'claimed'): ?>
+            <div class="claim-notice">
+                Ownership has been approved. The item is
+                awaiting physical handover.
+            </div>
 
-                <p>
-                    This item has remained unclaimed for at least
-                    30 days. Contact campus staff for assistance.
-                </p>
+        <?php elseif ($item['item_status'] === 'expired'): ?>
+            <p>This report has expired after its unclaimed period.</p>
 
-            </section>
+        <?php elseif ($item['item_status'] === 'closed'): ?>
+            <p>This report has been closed.</p>
+
+        <?php elseif ($item['item_status'] === 'donated'): ?>
+            <p>This item has been marked as donated.</p>
 
         <?php else: ?>
-
-            <section class="app-panel detail-action-panel">
-
-                <h3>Looking for this item?</h3>
-
-                <p>
-                    Browse found items to see whether someone
-                    has reported your belongings.
-                </p>
-
-                <a href="listings.php?type=found"
-                   class="app-btn app-btn-secondary">
-
-                    Browse Found Items
-
-                </a>
-
-            </section>
-
+            <p>This report is no longer active.</p>
         <?php endif; ?>
 
-    </div>
+        <div class="detail-actions">
+            <?php if ($isApprovedClaimant): ?>
+                <a href="my-claims.php" class="app-btn app-btn-secondary">
+                    Back to My Claims
+                </a>
+            <?php endif; ?>
 
-</main>
+            <?php if ($isStaff): ?>
+                <a href="staff/items.php" class="app-btn app-btn-secondary">
+                    Manage Returns &amp; Expiry
+                </a>
+            <?php endif; ?>
+        </div>
+    </section>
 
-<!-- ================= FOOTER ================= -->
+<!-- Owner actions -->
 
-<footer class="app-footer">
+<?php elseif ($isOwner): ?>
+    <section class="claim-card detail-action-panel">
+        <h3>Manage your report</h3>
 
-    &copy; <?= date('Y') ?> Campus Lost &amp; Found
-    &middot; Dong-Eui University
+        <p>
+            You submitted this report. You can update its
+            information or close the report.
+        </p>
 
-</footer>
+        <div class="detail-actions">
+            <a href="edit-item.php?id=<?= $itemId ?>"
+               class="app-btn app-btn-secondary">
+                Edit Report
+            </a>
 
-</body>
+            <form method="post"
+                  action="close-item.php"
+                  onsubmit="return confirm('Close this report and cancel any pending claims?');">
 
-</html>
+                <?= csrf_field() ?>
+
+                <input type="hidden"
+                       name="item_id"
+                       value="<?= $itemId ?>">
+
+                <button type="submit" class="app-btn app-btn-danger">
+                    Close Report
+                </button>
+            </form>
+        </div>
+    </section>
+
+<!-- Claim found item -->
+
+<?php elseif ($canClaim): ?>
+    <section class="claim-card detail-action-panel detail-claim-panel">
+        <h3>Does this item belong to you?</h3>
+
+        <p>
+            Submit an ownership claim with identifying details.
+            Campus staff will review your proof before
+            returning the item.
+        </p>
+
+        <?php if ($viewer): ?>
+            <a href="claim-item.php?id=<?= $itemId ?>" class="app-btn">
+                Claim This Item
+            </a>
+        <?php else: ?>
+            <a href="login.php" class="app-btn">
+                Log in to Claim
+            </a>
+        <?php endif; ?>
+    </section>
+
+<!-- Overdue item -->
+
+<?php elseif ($isFound && $isOverdue): ?>
+    <section class="claim-card detail-action-panel">
+        <h3>Awaiting staff review</h3>
+
+        <p>
+            This item has remained unclaimed for at least
+            30 days. Contact campus staff for assistance.
+        </p>
+
+        <?php if ($isStaff): ?>
+            <a href="staff/items.php" class="app-btn">
+                Manage Expiry
+            </a>
+        <?php endif; ?>
+    </section>
+
+<!-- Lost item -->
+
+<?php else: ?>
+    <section class="claim-card detail-action-panel">
+        <h3>Looking for this item?</h3>
+
+        <p>
+            Browse found reports to see whether someone
+            has reported your missing belongings.
+        </p>
+
+        <a href="listings.php?type=found"
+           class="app-btn app-btn-secondary">
+            Browse Found Items
+        </a>
+    </section>
+<?php endif; ?>
+
+<?php claim_footer(); ?>
