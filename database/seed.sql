@@ -1,12 +1,11 @@
 -- =========================================
 -- Campus Lost & Found System
--- Database Seed Data
+-- Essential Database Seed Data
 -- =========================================
 
+START TRANSACTION;
 
--- =========================================
--- Kabiraj's Default Roles
--- =========================================
+-- 1. Default user roles
 
 INSERT IGNORE INTO roles (role_name)
 VALUES
@@ -15,67 +14,59 @@ VALUES
     ('admin');
 
 
--- =========================================
--- Topendra's Seed Data
--- =========================================
+-- 2. Item categories
 
--- Seed Categories
-
-INSERT INTO categories (category_id, category_name)
+INSERT IGNORE INTO categories (category_name)
 VALUES
-    (1, 'Electronics & Gadgets'),
-    (2, 'Student ID & Cards'),
-    (3, 'Wallets & Bags'),
-    (4, 'Keys & Accessories'),
-    (5, 'Books & Stationery'),
-    (6, 'Clothing & Eyewear')
-ON DUPLICATE KEY UPDATE
-    category_name = VALUES(category_name);
+    ('Electronics & Gadgets'),
+    ('Student ID & Cards'),
+    ('Wallets & Bags'),
+    ('Keys & Accessories'),
+    ('Books & Stationery'),
+    ('Clothing & Eyewear');
 
 
--- Seed Campus Locations
+-- 3. Campus locations
 
-INSERT INTO locations (
-    location_id,
+INSERT IGNORE INTO locations (
     location_name,
     description
 )
 VALUES
     (
-        1,
         'Central Library (Jungang Dosogwan)',
         'Floors 1-5 reading rooms and lobby'
     ),
     (
-        2,
         'Engineering Building 1 (Gonghak-gwan)',
         'Computer labs and lecture halls'
     ),
     (
-        3,
         'Student Union Building (Haksaeng Hoegwan)',
         'Cafeteria and club rooms'
     ),
     (
-        4,
         'Main Gate & Shuttle Bus Stop',
         'Campus entrance and bus waiting area'
     ),
     (
-        5,
         'Information Science Building',
         'IT classrooms and lounge'
     ),
     (
-        6,
         'Campus Gymnasium & Sports Field',
         'Indoor court and outdoor track'
-    )
-ON DUPLICATE KEY UPDATE
-    location_name = VALUES(location_name),
-    description = VALUES(description);
+    );
 
+COMMIT;
+
+
+-- 4. Verify essential seed data
+
+SELECT * FROM roles;
+SELECT * FROM categories;
+SELECT * FROM locations;
 
 -- =========================================
--- End of Seed Data
+-- End of Essential Seed Data
 -- =========================================

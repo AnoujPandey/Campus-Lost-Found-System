@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/ActivityLog.php';
@@ -8,13 +9,62 @@ class Claim
 {
     private PDO $db;
 
+    public const MAX_PROOF_LENGTH = 4000;
+
     public function __construct(PDO $db)
     {
         $this->db = $db;
     }
 
+    // =========================================
+    // Validate multilingual ownership proof
+    // =========================================
 
-    // Lock an item during a database transaction.
+    private function validateProof(string $description): string
+    {
+        $proof = trim($description);
+
+        if ($proof === '') {
+            throw new InvalidArgumentException(
+                'Enter proof of ownership.'
+            );
+        }
+
+        // Reject invalid UTF-8 input.
+        if (!mb_check_encoding($proof, 'UTF-8')) {
+            throw new InvalidArgumentException(
+                'Ownership proof contains invalid text.'
+            );
+        }
+
+        // Match the length measurement used by HTML maxlength
+        // and JavaScript string.length.
+        $length = intdiv(
+            strlen(
+                mb_convert_encoding(
+                    $proof,
+                    'UTF-16LE',
+                    'UTF-8'
+                )
+            ),
+            2
+        );
+
+        if ($length > self::MAX_PROOF_LENGTH) {
+            throw new InvalidArgumentException(
+                'Ownership proof must not exceed '
+                . self::MAX_PROOF_LENGTH
+                . ' characters.'
+            );
+        }
+
+        return $proof;
+    }
+
+    // =========================================
+    // Lock an item during a transaction
+    // =========================================
+
     private function lockItem(int $itemId): array
     {
         $item = claim_sql(
@@ -34,8 +84,10 @@ class Claim
         return $item;
     }
 
+    // =========================================
+    // Lock a pending claim
+    // =========================================
 
-    // Lock a pending claim during a transaction.
     private function lockClaim(int $claimId): array
     {
         $claim = claim_sql(
@@ -47,10 +99,7 @@ class Claim
             [$claimId]
         )->fetch();
 
-        if (
-            !$claim ||
-            $claim['claim_status'] !== 'pending'
-        ) {
+        if (!$claim || $claim['claim_status'] !== 'pending') {
             throw new DomainException(
                 'This claim is no longer pending.'
             );
@@ -59,20 +108,17 @@ class Claim
         return $claim;
     }
 
+    // =========================================
+    // 1. Create a new ownership claim
+    // =========================================
 
-    // 1. Create a new ownership claim.
     public function create(
         int $itemId,
         int $claimantId,
         string $proofDescription
     ): int {
-        $proof = trim($proofDescription);
-
-        if ($proof === '' || strlen($proof) > 4000) {
-            throw new InvalidArgumentException(
-                'Enter ownership proof within 4000 bytes.'
-            );
-        }
+        // Validate multilingual ownership proof.
+        $proof = $this->validateProof($proofDescription);
 
         // Verify that the claimant has an active account.
         claim_actor($this->db, $claimantId);
@@ -87,8 +133,7 @@ class Claim
 
                 $item = $this->lockItem($itemId);
 
-                // Only active, non-expired found items
-                // can be claimed.
+                // Only active, non-expired found items.
                 if (
                     $item['item_type'] !== 'found' ||
                     $item['item_status'] !== 'active' ||
@@ -99,10 +144,8 @@ class Claim
                     );
                 }
 
-                // Prevent users from claiming their own reports.
-                if (
-                    (int) $item['user_id'] === $claimantId
-                ) {
+                // Prevent claiming one's own report.
+                if ((int) $item['user_id'] === $claimantId) {
                     throw new DomainException(
                         'You cannot claim your own report.'
                     );
@@ -130,22 +173,14 @@ class Claim
                 claim_sql(
                     $this->db,
                     "INSERT INTO claims
-                        (
-                            item_id,
-                            claimant_id,
-                            proof_description
-                        )
+                        (item_id, claimant_id, proof_description)
                      VALUES (?, ?, ?)",
-                    [
-                        $itemId,
-                        $claimantId,
-                        $proof
-                    ]
+                    [$itemId, $claimantId, $proof]
                 );
 
                 $claimId = (int) $this->db->lastInsertId();
 
-                // Record the activity.
+                // Record claim submission.
                 $log = new ActivityLog($this->db);
 
                 $log->create([
@@ -160,8 +195,10 @@ class Claim
         );
     }
 
+    // =========================================
+    // 2. Retrieve a specific claim
+    // =========================================
 
-    // 2. Retrieve a specific claim.
     public function getById(int $claimId): array|false
     {
         return claim_sql(
@@ -173,8 +210,10 @@ class Claim
         )->fetch();
     }
 
+    // =========================================
+    // 3. Retrieve all claims for an item
+    // =========================================
 
-    // 3. Retrieve all claims for a specific item.
     public function getByItemId(int $itemId): array
     {
         return claim_sql(
@@ -191,8 +230,10 @@ class Claim
         )->fetchAll();
     }
 
+    // =========================================
+    // 4. Retrieve claims submitted by a user
+    // =========================================
 
-    // 4. Retrieve claims submitted by a specific user.
     public function getByClaimantId(int $claimantId): array
     {
         return claim_sql(
@@ -209,8 +250,10 @@ class Claim
         )->fetchAll();
     }
 
+    // =========================================
+    // 5. Retrieve claims according to status
+    // =========================================
 
-    // 5. Retrieve claims according to their status.
     public function getByStatus(string $status): array
     {
         $allowed = [
@@ -244,8 +287,10 @@ class Claim
         )->fetchAll();
     }
 
+    // =========================================
+    // 6. Cancel a user's own pending claim
+    // =========================================
 
-    // 6. Allow users to cancel their own pending claims.
     public function cancel(
         int $claimId,
         int $claimantId
@@ -275,13 +320,9 @@ class Claim
 
                 $claim = $this->lockClaim($claimId);
 
-                // Verify ownership of the claim.
-                if (
-                    (int) $claim['claimant_id'] !== $claimantId
-                ) {
-                    throw new DomainException(
-                        'Access denied.'
-                    );
+                // Verify claim ownership.
+                if ((int) $claim['claimant_id'] !== $claimantId) {
+                    throw new DomainException('Access denied.');
                 }
 
                 // Cancel the claim.
@@ -307,27 +348,23 @@ class Claim
         );
     }
 
+    // =========================================
+    // 7. Staff approval and rejection
+    // =========================================
 
-    // 7. Allow staff to approve or reject claims.
     public function review(
         int $claimId,
         int $reviewerId,
         string $decision,
         ActivityLog $activityLog
     ): bool {
-        // Validate the decision.
-        if (!in_array(
-            $decision,
-            ['approved', 'rejected'],
-            true
-        )) {
+        if (!in_array($decision, ['approved', 'rejected'], true)) {
             throw new InvalidArgumentException(
                 'Invalid decision.'
             );
         }
 
-        // Only active staff and administrators
-        // can review claims.
+        // Only active staff and administrators can review.
         claim_actor($this->db, $reviewerId, true);
 
         $original = $this->getById($claimId);
@@ -350,19 +387,16 @@ class Claim
 
                 // Lock the item and claim.
                 $item = $this->lockItem($itemId);
-
                 $claim = $this->lockClaim($claimId);
 
-                // Prevent staff from reviewing their own claims.
-                if (
-                    (int) $claim['claimant_id'] === $reviewerId
-                ) {
+                // Prevent reviewing one's own claim.
+                if ((int) $claim['claimant_id'] === $reviewerId) {
                     throw new DomainException(
                         'You cannot review your own claim.'
                     );
                 }
 
-                // Handle claim approval.
+                // Handle approval.
                 if ($decision === 'approved') {
 
                     if (
@@ -375,13 +409,66 @@ class Claim
                         );
                     }
 
-                    // Verify that the claimant is still active.
+                    // Verify active claimant.
                     claim_actor(
                         $this->db,
                         (int) $claim['claimant_id']
                     );
 
-                    // Change the item status to claimed.
+                    // =====================================
+                    // Confirmed match consistency
+                    // =====================================
+
+                    $matches = claim_sql(
+                        $this->db,
+                        "SELECT matches.match_id,
+                                lost.user_id AS lost_owner_id,
+                                lost.item_type AS lost_type,
+                                lost.item_status AS lost_status
+                         FROM matches
+                         JOIN items lost
+                             ON lost.item_id = matches.lost_item_id
+                         WHERE matches.found_item_id = ?
+                         FOR UPDATE",
+                        [$itemId]
+                    )->fetchAll(PDO::FETCH_ASSOC);
+
+                    // Prevent inconsistent multiple matches.
+                    if (count($matches) > 1) {
+                        throw new DomainException(
+                            'Multiple confirmed matches exist. '
+                            . 'Review the matches before approving this claim.'
+                        );
+                    }
+
+                    if ($matches) {
+                        $match = $matches[0];
+
+                        // Verify the matched report is eligible.
+                        if (
+                            $match['lost_type'] !== 'lost' ||
+                            $match['lost_status'] !== 'active'
+                        ) {
+                            throw new DomainException(
+                                'The confirmed lost report is no longer eligible. '
+                                . 'Review the match before approving this claim.'
+                            );
+                        }
+
+                        // Prevent conflicting ownership approval.
+                        if (
+                            (int) $match['lost_owner_id'] !==
+                            (int) $claim['claimant_id']
+                        ) {
+                            throw new DomainException(
+                                'Claimant does not own the confirmed lost report. '
+                                . 'Review or remove the confirmed match '
+                                . 'before approving this claim.'
+                            );
+                        }
+                    }
+
+                    // Change item status.
                     claim_sql(
                         $this->db,
                         "UPDATE items
@@ -390,7 +477,7 @@ class Claim
                         [$itemId]
                     );
 
-                    // Record the item status change.
+                    // Log item status change.
                     $activityLog->create([
                         'user_id' => $reviewerId,
                         'item_id' => $itemId,
@@ -411,7 +498,7 @@ class Claim
                         [$itemId, $claimId]
                     )->fetchAll();
 
-                    // Reject competing pending claims.
+                    // Reject competing claims.
                     claim_sql(
                         $this->db,
                         "UPDATE claims
@@ -421,21 +508,15 @@ class Claim
                          WHERE item_id = ?
                            AND claim_id <> ?
                            AND claim_status = 'pending'",
-                        [
-                            $reviewerId,
-                            $itemId,
-                            $claimId
-                        ]
+                        [$reviewerId, $itemId, $claimId]
                     );
 
-                    // Record competing claim rejections.
+                    // Log competing claim rejections.
                     foreach ($others as $other) {
-
                         $activityLog->create([
                             'user_id' => $reviewerId,
                             'item_id' => $itemId,
-                            'action' =>
-                                'Competing claim rejected #'
+                            'action' => 'Competing claim rejected #'
                                 . $other['claim_id'],
                             'old_status' => 'pending',
                             'new_status' => 'rejected'
@@ -443,7 +524,7 @@ class Claim
                     }
                 }
 
-                // Save the staff member's decision.
+                // Save staff decision.
                 claim_sql(
                     $this->db,
                     "UPDATE claims
@@ -451,19 +532,14 @@ class Claim
                          reviewed_by = ?,
                          reviewed_at = NOW()
                      WHERE claim_id = ?",
-                    [
-                        $decision,
-                        $reviewerId,
-                        $claimId
-                    ]
+                    [$decision, $reviewerId, $claimId]
                 );
 
-                // Record the review activity.
+                // Record claim review.
                 $activityLog->create([
                     'user_id' => $reviewerId,
                     'item_id' => $itemId,
-                    'action' =>
-                        'Claim ' . $decision . ' #' . $claimId,
+                    'action' => 'Claim ' . $decision . ' #' . $claimId,
                     'old_status' => 'pending',
                     'new_status' => $decision
                 ]);

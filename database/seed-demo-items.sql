@@ -1,9 +1,74 @@
 -- =========================================
 -- Campus Lost & Found System
--- Local Demonstration Items
+-- Local Demonstration Data
+-- DEVELOPMENT AND CLASSROOM USE ONLY
 -- =========================================
 
 START TRANSACTION;
+
+
+-- =========================================
+-- 1. Create demonstration accounts
+-- =========================================
+
+INSERT INTO users (
+    role_id,
+    student_id,
+    full_name,
+    email,
+    password_hash,
+    is_active
+)
+SELECT
+    r.role_id,
+    demo.student_id,
+    demo.full_name,
+    demo.email,
+    demo.password_hash,
+    TRUE
+FROM (
+    SELECT
+        'user' AS role_name,
+        'DEMO001' AS student_id,
+        'Demo Lost Reporter' AS full_name,
+        'lost_test@example.com' AS email,
+        '$2y$12$6CoLfatxoVnmVI6yKEvXcOCaTpf7lfpUWNbP.JW0SbI1Dk0qN/vMy'
+            AS password_hash
+
+    UNION ALL
+
+    SELECT
+        'user',
+        'DEMO002',
+        'Demo Found Reporter',
+        'found_test@example.com',
+        '$2y$12$UM7WYCiIwPji3fSTFKxhj.hdZsm/CvMelxWHE1HrgoGMI/U1vli7q'
+
+    UNION ALL
+
+    SELECT
+        'staff',
+        'DEMOSTAFF001',
+        'Demo Staff',
+        'staff_test@example.com',
+        '$2y$12$SGTtJvIoCcGuQdd8mGZRY.mAHau5iEaUpoYedxowtDrF0ivkMi5Ui'
+
+) AS demo
+
+JOIN roles r
+    ON r.role_name = demo.role_name
+
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM users u
+    WHERE u.email = demo.email
+       OR u.student_id = demo.student_id
+);
+
+
+-- =========================================
+-- 2. Create demonstration item reports
+-- =========================================
 
 INSERT INTO items (
     user_id,
@@ -24,32 +89,36 @@ SELECT
     demo.description,
     demo.item_type,
     'active',
-    CURDATE(),
+    demo.report_date,
     demo.image_path
 FROM (
     SELECT
         'Brown Wallet' AS item_name,
-        'Brown wallet lost on campus.' AS description,
+        'Brown wallet lost near the campus library.'
+            AS description,
         'lost' AS item_type,
-        'Accessories' AS category_name,
+        'Wallets & Bags' AS category_name,
+        CURDATE() - INTERVAL 3 DAY AS report_date,
         NULL AS image_path
 
     UNION ALL
 
     SELECT
         'iPhone',
-        'An iPhone found on campus.',
+        'An iPhone found near the campus library.',
         'found',
-        'Electronics',
+        'Electronics & Gadgets',
+        CURDATE() - INTERVAL 2 DAY,
         'assets/images/phone.jpeg'
 
     UNION ALL
 
     SELECT
         'Silver Keys',
-        'A set of keys found near the library.',
+        'A set of silver keys found near the library.',
         'found',
-        'Keys',
+        'Keys & Accessories',
+        CURDATE() - INTERVAL 1 DAY,
         'assets/images/keys.jpeg'
 
     UNION ALL
@@ -58,7 +127,8 @@ FROM (
         'Student ID Card',
         'Student identification card lost on campus.',
         'lost',
-        'Documents',
+        'Student ID & Cards',
+        CURDATE() - INTERVAL 4 DAY,
         NULL
 
     UNION ALL
@@ -67,7 +137,8 @@ FROM (
         'Wireless Earbuds',
         'Wireless earbuds with a charging case.',
         'found',
-        'Electronics',
+        'Electronics & Gadgets',
+        CURDATE() - INTERVAL 2 DAY,
         'assets/images/earbuds.jpeg'
 
     UNION ALL
@@ -76,8 +147,29 @@ FROM (
         'Black Backpack',
         'Black backpack lost near the library.',
         'lost',
-        'Bags',
+        'Wallets & Bags',
+        CURDATE() - INTERVAL 3 DAY,
         'assets/images/backpack.jpeg'
+
+    UNION ALL
+
+    SELECT
+        'Blue Scientific Calculator',
+        'Blue scientific calculator with a small white sticker.',
+        'lost',
+        'Electronics & Gadgets',
+        CURDATE() - INTERVAL 2 DAY,
+        NULL
+
+    UNION ALL
+
+    SELECT
+        'Blue Scientific Calculator',
+        'Blue scientific calculator with a small white sticker.',
+        'found',
+        'Electronics & Gadgets',
+        CURDATE() - INTERVAL 1 DAY,
+        NULL
 
 ) AS demo
 
@@ -88,13 +180,20 @@ JOIN users u
         ELSE 'found_test@example.com'
     END
 
+JOIN roles r
+    ON r.role_id = u.role_id
+   AND r.role_name = 'user'
+
 JOIN categories c
     ON c.category_name = demo.category_name
 
 JOIN locations l
-    ON l.location_name = 'Dong-Eui University Library'
+    ON l.location_name =
+        'Central Library (Jungang Dosogwan)'
 
-WHERE NOT EXISTS (
+WHERE u.is_active = TRUE
+
+AND NOT EXISTS (
     SELECT 1
     FROM items i
     WHERE i.item_name = demo.item_name
@@ -104,15 +203,62 @@ WHERE NOT EXISTS (
 
 COMMIT;
 
--- Verify inserted items
+
+-- =========================================
+-- 3. Verify demonstration accounts
+-- =========================================
 
 SELECT
-    item_id,
-    item_name,
-    item_type,
-    item_status,
-    image_path
-FROM items
-ORDER BY item_id;
+    u.user_id,
+    u.student_id,
+    u.full_name,
+    u.email,
+    r.role_name
+FROM users u
+
+JOIN roles r
+    ON u.role_id = r.role_id
+
+WHERE u.email IN (
+    'lost_test@example.com',
+    'found_test@example.com',
+    'staff_test@example.com'
+)
+
+ORDER BY u.user_id;
+
+
+-- =========================================
+-- 4. Verify demonstration items
+-- =========================================
+
+SELECT
+    i.item_id,
+    i.item_name,
+    i.item_type,
+    i.item_status,
+    c.category_name,
+    l.location_name
+
+FROM items i
+
+JOIN categories c
+    ON i.category_id = c.category_id
+
+JOIN locations l
+    ON i.location_id = l.location_id
+
+ORDER BY i.item_id;
+
+
+-- =========================================
+-- 5. Verify total records
+-- =========================================
+
+SELECT COUNT(*) AS total_users FROM users;
 
 SELECT COUNT(*) AS total_items FROM items;
+
+-- =========================================
+-- End of Demonstration Data
+-- =========================================

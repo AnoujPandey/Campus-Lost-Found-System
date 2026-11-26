@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ActivityLog.php';
 require_once __DIR__ . '/../includes/claim-access.php';
+require_once __DIR__ . '/../includes/match-lifecycle.php';
 
 class Item
 {
@@ -197,7 +198,7 @@ class Item
         return (bool) $check->fetchColumn();
     }
 
-    // 6. Close an owned report and cancel pending claims
+    // 6. Close an owned report and release obsolete matches
     public function closeOwned(int $itemId, int $userId): bool
     {
         return claim_transaction(
@@ -220,9 +221,17 @@ class Item
                     return false;
                 }
 
+                // Release matches or block an unresolved handover
+                release_item_matches(
+                    $this->db,
+                    $itemId,
+                    $userId,
+                    'report closure'
+                );
+
                 $log = new ActivityLog($this->db);
 
-                // Retrieve all pending claims
+                // Retrieve pending claims
                 $pendingClaims = claim_sql(
                     $this->db,
                     "SELECT claim_id
@@ -249,14 +258,14 @@ class Item
                     $log->create([
                         'user_id' => $userId,
                         'item_id' => $itemId,
-                        'action' => 'Claim #' . $claimId .
-                            ' cancelled due to report closure',
+                        'action' => 'Claim #' . $claimId
+                            . ' cancelled due to report closure',
                         'old_status' => 'pending',
                         'new_status' => 'cancelled'
                     ]);
                 }
 
-                // Close the item report
+                // Close the report
                 $stmt = claim_sql(
                     $this->db,
                     "UPDATE items
