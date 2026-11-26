@@ -4,6 +4,7 @@
 # Uploaded user files
 /uploads/*
 !/uploads/.gitkeep
+!/uploads/.htaccess
 
 # Environment files
 .env
