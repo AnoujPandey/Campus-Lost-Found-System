@@ -1,0 +1,221 @@
+/* ========================================
+   Campus Lost & Found
+   Authentication Pages
+   ======================================== */
+
+.auth-page {
+    min-height: 100vh;
+    background: #f6f8fc;
+}
+
+.auth-main {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+}
+
+/* University branding */
+
+.auth-brand {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.auth-brand .app-logo {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 12px;
+    font-size: 18px;
+}
+
+.auth-page .auth-brand h1 {
+    font-size: 23px;
+    margin-bottom: 4px;
+}
+
+.auth-brand p {
+    color: #64748b;
+    font-size: 13px;
+    margin: 0;
+}
+
+/* Authentication card */
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 8px 32px rgba(30, 41, 59, 0.05);
+}
+
+.auth-card-register {
+    max-width: 680px;
+}
+
+.auth-heading {
+    text-align: center;
+    margin-bottom: 26px;
+}
+
+.auth-heading h2 {
+    font-size: 24px;
+    margin-bottom: 6px;
+}
+
+.auth-heading p {
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* Form layout */
+
+.auth-form {
+    display: grid;
+    gap: 18px;
+}
+
+.auth-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.auth-field label {
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.auth-field small {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.auth-field input {
+    min-height: 44px;
+}
+
+.auth-field input::placeholder {
+    color: #94a3b8;
+}
+
+.auth-page .auth-invalid {
+    border-color: #dc2626;
+}
+
+/* Password visibility */
+
+.auth-password-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #64748b;
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 400;
+}
+
+.auth-password-toggle input {
+    accent-color: #2563eb;
+}
+
+/* Buttons */
+
+.auth-page .auth-submit {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    font-size: 14px;
+}
+
+/* Validation messages */
+
+.auth-error {
+    color: #b91c1c;
+    font-size: 12px;
+    margin: 0;
+}
+
+.auth-alert {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    font-size: 13px;
+}
+
+.auth-success {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+}
+
+/* Bottom account links */
+
+.auth-switch {
+    text-align: center;
+    padding-top: 20px;
+    margin-top: 24px;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.auth-switch a {
+    font-weight: 600;
+}
+
+.auth-back {
+    font-size: 13px;
+    margin-top: 22px;
+}
+
+.auth-copyright {
+    margin-top: 24px;
+    color: #64748b;
+    font-size: 11px;
+    text-align: center;
+}
+
+/* Responsive design */
+
+@media (max-width: 600px) {
+
+    .auth-main {
+        padding: 24px 16px;
+        justify-content: flex-start;
+    }
+
+    .auth-card {
+        padding: 24px 20px;
+    }
+
+    .auth-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-page .auth-brand h1 {
+        font-size: 20px;
+    }
+
+    .auth-heading h2 {
+        font-size: 21px;
+    }
+}

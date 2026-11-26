@@ -14,20 +14,27 @@
 CREATE TABLE IF NOT EXISTS roles (
     role_id INT AUTO_INCREMENT PRIMARY KEY,
     role_name VARCHAR(50) NOT NULL UNIQUE
+
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
 -- 2. Users Table
+-- Role must be explicitly assigned during
+-- registration or account creation.
 
 CREATE TABLE IF NOT EXISTS users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
-    role_id INT NOT NULL DEFAULT 1,
+    role_id INT NOT NULL,
+
     student_id VARCHAR(30) NOT NULL UNIQUE,
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     phone VARCHAR(30),
+
     password_hash VARCHAR(255) NOT NULL,
+
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_users_roles
@@ -45,7 +52,9 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS categories (
     category_id INT AUTO_INCREMENT PRIMARY KEY,
+
     category_name VARCHAR(100) NOT NULL UNIQUE,
+
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -55,8 +64,10 @@ CREATE TABLE IF NOT EXISTS categories (
 
 CREATE TABLE IF NOT EXISTS locations (
     location_id INT AUTO_INCREMENT PRIMARY KEY,
+
     location_name VARCHAR(150) NOT NULL UNIQUE,
     description VARCHAR(255),
+
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -66,6 +77,7 @@ CREATE TABLE IF NOT EXISTS locations (
 
 CREATE TABLE IF NOT EXISTS items (
     item_id INT AUTO_INCREMENT PRIMARY KEY,
+
     user_id INT NOT NULL,
     category_id INT NOT NULL,
     location_id INT NOT NULL,
@@ -124,6 +136,7 @@ CREATE TABLE IF NOT EXISTS items (
 
 CREATE TABLE IF NOT EXISTS contact_messages (
     message_id INT AUTO_INCREMENT PRIMARY KEY,
+
     user_id INT NULL,
 
     name VARCHAR(100) NOT NULL,
@@ -158,6 +171,7 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 
 CREATE TABLE IF NOT EXISTS claims (
     claim_id INT AUTO_INCREMENT PRIMARY KEY,
+
     item_id INT NOT NULL,
     claimant_id INT NOT NULL,
 
@@ -175,7 +189,11 @@ CREATE TABLE IF NOT EXISTS claims (
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-    INDEX idx_claim_item_status (item_id, claim_status),
+    INDEX idx_claim_item_status (
+        item_id,
+        claim_status
+    ),
+
     INDEX idx_claimant (claimant_id),
 
     CONSTRAINT fk_claim_item
