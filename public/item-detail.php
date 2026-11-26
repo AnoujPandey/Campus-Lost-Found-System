@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+// =========================================
+// Campus Lost & Found System
+// Item Details
+// =========================================
+
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -10,46 +15,74 @@ require_once __DIR__ . '/../includes/csrf.php';
 $viewer = current_user();
 $itemModel = new Item($pdo);
 
-// Validate item ID
-$itemId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+// =========================================
+// 1. Validate Item ID
+// =========================================
+
+$itemId = filter_input(
+    INPUT_GET,
+    'id',
+    FILTER_VALIDATE_INT
+);
 
 if (!$itemId || $itemId < 1) {
+
     http_response_code(400);
+
     exit('Invalid item ID.');
 }
 
-// Retrieve item details
+// =========================================
+// 2. Retrieve Item
+// =========================================
+
 $item = $itemModel->findById($itemId);
 
 if (!$item || $item['item_status'] !== 'active') {
+
     http_response_code(404);
+
     exit('Item not found.');
 }
 
-// Escape dynamic output
+// Prevent XSS
 function e($value): string
 {
     return htmlspecialchars(
-        (string) $value,
+        (string) ($value ?? ''),
         ENT_QUOTES | ENT_SUBSTITUTE,
         'UTF-8'
     );
 }
 
-// Check ownership
+// =========================================
+// 3. Check Ownership and Item Type
+// =========================================
+
 $isOwner = $viewer &&
     (int) $viewer['user_id'] === (int) $item['user_id'];
 
 $isFound = $item['item_type'] === 'found';
 
-// Check whether the found item is overdue
+$isStaff = in_array(
+    $viewer['role'] ?? '',
+    ['staff', 'admin'],
+    true
+);
+
+// =========================================
+// 4. Check 30-Day Expiry
+// =========================================
+
 $isOverdue = false;
 
 if ($isFound) {
+
     $stmt = $pdo->prepare(
-        "SELECT 1 FROM items
+        "SELECT 1
+         FROM items
          WHERE item_id = ?
-         AND created_at <= NOW() - INTERVAL 30 DAY"
+           AND created_at <= NOW() - INTERVAL 30 DAY"
     );
 
     $stmt->execute([$itemId]);
@@ -57,7 +90,16 @@ if ($isFound) {
     $isOverdue = (bool) $stmt->fetchColumn();
 }
 
-$canClaim = $isFound && !$isOwner && !$isOverdue;
+// Determine claim eligibility
+$canClaim = $isFound &&
+    !$isOwner &&
+    !$isOverdue;
+
+// Format reported date
+$reportedDate = date(
+    'F j, Y',
+    strtotime($item['date_lost_found'])
+);
 
 ?>
 
@@ -71,7 +113,10 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
 
-    <title><?= e($item['item_name']) ?> | Campus Lost &amp; Found</title>
+    <title>
+        <?= e($item['item_name']) ?>
+        | Campus Lost &amp; Found
+    </title>
 
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
@@ -79,6 +124,8 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
     <link rel="stylesheet" href="assets/css/app.css">
 
     <style>
+
+        /* Main layout */
 
         .detail-wrapper {
             max-width: 1000px;
@@ -94,10 +141,14 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
         .detail-grid {
             display: grid;
-            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+            grid-template-columns:
+                minmax(0, 0.9fr)
+                minmax(0, 1.1fr);
             gap: 28px;
             align-items: start;
         }
+
+        /* Item photograph */
 
         .detail-image {
             background: #f1f5f9;
@@ -115,14 +166,26 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
         .detail-placeholder {
             min-height: 240px;
-            display: grid;
-            place-items: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
             color: #64748b;
-            font-size: 14px;
+            font-size: 13px;
         }
+
+        .detail-placeholder svg {
+            width: 42px;
+            height: 42px;
+            color: #94a3b8;
+        }
+
+        /* Item information */
 
         .detail-title {
             margin: 14px 0 6px;
+            overflow-wrap: anywhere;
         }
 
         .detail-reference {
@@ -157,6 +220,8 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
             overflow-wrap: anywhere;
         }
 
+        /* Description */
+
         .detail-description {
             margin-top: 24px;
             padding-top: 20px;
@@ -169,6 +234,8 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
             overflow-wrap: anywhere;
         }
 
+        /* Action panels */
+
         .detail-action-panel {
             margin-top: 20px;
         }
@@ -176,6 +243,8 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
         .detail-action-panel p {
             color: #64748b;
             margin: 8px 0 18px;
+            font-size: 13px;
+            line-height: 1.7;
         }
 
         .detail-actions {
@@ -188,6 +257,60 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
         .detail-actions form {
             margin: 0;
         }
+
+        /* Matching panel */
+
+        .detail-match-panel {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .detail-match-icon {
+            display: grid;
+            place-items: center;
+            width: 46px;
+            height: 46px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .detail-match-icon svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .detail-match-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .detail-match-content h3 {
+            margin: 0;
+        }
+
+        /* Claim panel */
+
+        .detail-claim-panel {
+            border-left: 4px solid #2563eb;
+        }
+
+        /* Expiry notice */
+
+        .detail-expiry-notice {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-top: 20px;
+            color: #92400e;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* Responsive layout */
 
         @media (max-width: 700px) {
 
@@ -212,6 +335,15 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
             .detail-actions .app-btn {
                 width: 100%;
             }
+
+            .detail-match-panel {
+                gap: 12px;
+            }
+
+            .detail-match-icon {
+                width: 38px;
+                height: 38px;
+            }
         }
 
     </style>
@@ -220,7 +352,9 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
 <body class="app-page">
 
-<!-- ================= HEADER ================= -->
+<!-- =========================================
+     APPLICATION HEADER
+     ========================================= -->
 
 <header class="app-header">
 
@@ -233,8 +367,11 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                 <div class="app-logo">LF</div>
 
                 <div>
+
                     <h1>Campus Lost &amp; Found</h1>
+
                     <p>Dong-Eui University</p>
+
                 </div>
 
             </div>
@@ -249,16 +386,22 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
                     <a href="profile.php"
                        class="app-btn app-btn-secondary">
+
                         My Profile
+
                     </a>
 
                     <form method="post" action="logout.php">
 
                         <?= csrf_field() ?>
 
-                        <button type="submit"
-                                class="app-btn app-btn-secondary">
+                        <button
+                            type="submit"
+                            class="app-btn app-btn-secondary"
+                        >
+
                             Log out
+
                         </button>
 
                     </form>
@@ -267,12 +410,16 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
                     <a href="login.php"
                        class="app-btn app-btn-secondary">
+
                         Log in
+
                     </a>
 
                     <a href="register.php"
                        class="app-btn">
+
                         Register
+
                     </a>
 
                 <?php endif; ?>
@@ -283,9 +430,12 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
         <!-- Navigation -->
 
-        <nav class="app-nav" aria-label="Main navigation">
+        <nav class="app-nav"
+             aria-label="Main navigation">
 
-            <a href="listings.php">All Items</a>
+            <a href="listings.php">
+                All Items
+            </a>
 
             <a href="listings.php?type=lost">
                 Lost Items
@@ -297,7 +447,20 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
             <?php if ($viewer): ?>
 
-                <a href="my-claims.php">My Claims</a>
+                <a href="my-claims.php">
+                    My Claims
+                </a>
+
+            <?php endif; ?>
+
+            <?php if (
+                $isStaff &&
+                is_file(__DIR__ . '/staff/claims.php')
+            ): ?>
+
+                <a href="staff/claims.php">
+                    Staff Claims
+                </a>
 
             <?php endif; ?>
 
@@ -307,7 +470,9 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
             <a href="report-found.php"
                class="app-nav-primary">
+
                 + Report Found
+
             </a>
 
         </nav>
@@ -316,17 +481,24 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
 </header>
 
-<!-- ================= MAIN CONTENT ================= -->
+<!-- =========================================
+     MAIN CONTENT
+     ========================================= -->
 
 <main class="app-container app-main">
 
     <div class="detail-wrapper">
 
-        <a href="listings.php" class="detail-back">
+        <a href="listings.php"
+           class="detail-back">
+
             &larr; Back to listings
+
         </a>
 
-        <!-- Item details -->
+        <!-- =================================
+             ITEM DETAILS
+             ================================= -->
 
         <section class="app-panel">
 
@@ -348,7 +520,35 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                     <?php else: ?>
 
                         <div class="detail-placeholder">
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.5"
+                                aria-hidden="true"
+                            >
+
+                                <rect
+                                    x="3"
+                                    y="3"
+                                    width="18"
+                                    height="18"
+                                    rx="3"
+                                />
+
+                                <circle
+                                    cx="8.5"
+                                    cy="8.5"
+                                    r="1.5"
+                                />
+
+                                <path d="m21 15-5-5L5 21"/>
+
+                            </svg>
+
                             No photo available
+
                         </div>
 
                     <?php endif; ?>
@@ -364,18 +564,24 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                         <span class="app-badge app-badge-<?=
                             $isFound ? 'found' : 'lost'
                         ?>">
+
                             <?= e(ucfirst($item['item_type'])) ?>
+
                         </span>
 
                         <span class="app-badge">
+
                             <?= e(ucfirst($item['item_status'])) ?>
+
                         </span>
 
                     </div>
 
                     <div class="detail-title">
 
-                        <h2><?= e($item['item_name']) ?></h2>
+                        <h2>
+                            <?= e($item['item_name']) ?>
+                        </h2>
 
                     </div>
 
@@ -392,42 +598,59 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
                     <div class="detail-info">
 
+                        <!-- Category -->
+
                         <div class="detail-info-row">
 
                             <span class="detail-label">
+
                                 Category
+
                             </span>
 
                             <span class="detail-value">
+
                                 <?= e($item['category_name']) ?>
+
                             </span>
 
                         </div>
 
+                        <!-- Location -->
+
                         <div class="detail-info-row">
 
                             <span class="detail-label">
-                                <?= $isFound ? 'Found at' : 'Lost at' ?>
+
+                                <?= $isFound
+                                    ? 'Found at'
+                                    : 'Lost at' ?>
+
                             </span>
 
                             <span class="detail-value">
+
                                 <?= e($item['location_name']) ?>
+
                             </span>
 
                         </div>
 
+                        <!-- Reported date -->
+
                         <div class="detail-info-row">
 
                             <span class="detail-label">
-                                <?= $isFound ? 'Date found' : 'Date lost' ?>
+
+                                <?= $isFound
+                                    ? 'Date found'
+                                    : 'Date lost' ?>
+
                             </span>
 
                             <span class="detail-value">
 
-                                <?= e(date(
-                                    'F j, Y',
-                                    strtotime($item['date_lost_found'])
-                                )) ?>
+                                <?= e($reportedDate) ?>
 
                             </span>
 
@@ -461,9 +684,102 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
             </div>
 
+            <?php if ($isFound && $isOverdue): ?>
+
+                <div class="detail-expiry-notice">
+
+                    This item has reached its 30-day
+                    unclaimed period and is awaiting
+                    staff review.
+
+                </div>
+
+            <?php endif; ?>
+
         </section>
 
-        <!-- ================= ITEM ACTIONS ================= -->
+        <!-- =================================
+             ITEM MATCHING SYSTEM
+             ================================= -->
+
+        <?php if (!$isOverdue || $isStaff): ?>
+
+            <section class="app-panel detail-action-panel">
+
+                <div class="detail-match-panel">
+
+                    <div class="detail-match-icon">
+
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+
+                            <path d="M3 7h17"/>
+
+                            <path d="m16 3 4 4-4 4"/>
+
+                            <path d="M21 17H4"/>
+
+                            <path d="m8 13-4 4 4 4"/>
+
+                        </svg>
+
+                    </div>
+
+                    <div class="detail-match-content">
+
+                        <h3>Related item reports</h3>
+
+                        <p>
+
+                            Our automatic matching system
+                            compares lost and found reports
+                            using category, location, item name,
+                            description and reported date.
+
+                        </p>
+
+                        <?php if ($viewer): ?>
+
+                            <a
+                                href="item-matches.php?id=<?= $itemId ?>"
+                                class="app-btn app-btn-secondary"
+                            >
+
+                                View Possible Matches
+
+                            </a>
+
+                        <?php else: ?>
+
+                            <a
+                                href="login.php"
+                                class="app-btn app-btn-secondary"
+                            >
+
+                                Log in to View Matches
+
+                            </a>
+
+                        <?php endif; ?>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+        <?php endif; ?>
+
+        <!-- =================================
+             OWNER ACTIONS
+             ================================= -->
 
         <?php if ($isOwner): ?>
 
@@ -472,22 +788,33 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                 <h3>Manage your report</h3>
 
                 <p>
-                    You are the person who submitted this report.
-                    You can edit or close it.
+
+                    You are the person who submitted
+                    this report. You can update its
+                    information or close the report.
+
                 </p>
 
                 <div class="detail-actions">
 
-                    <a href="edit-item.php?id=<?= $itemId ?>"
-                       class="app-btn app-btn-secondary">
+                    <!-- Edit report -->
+
+                    <a
+                        href="edit-item.php?id=<?= $itemId ?>"
+                        class="app-btn app-btn-secondary"
+                    >
 
                         Edit Report
 
                     </a>
 
-                    <form method="post"
-                          action="close-item.php"
-                          onsubmit="return confirm('Close this report?');">
+                    <!-- Close report -->
+
+                    <form
+                        method="post"
+                        action="close-item.php"
+                        onsubmit="return confirm('Are you sure you want to close this report?');"
+                    >
 
                         <?= csrf_field() ?>
 
@@ -497,8 +824,10 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                             value="<?= $itemId ?>"
                         >
 
-                        <button type="submit"
-                                class="app-btn app-btn-danger">
+                        <button
+                            type="submit"
+                            class="app-btn app-btn-danger"
+                        >
 
                             Close Report
 
@@ -510,22 +839,33 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
             </section>
 
+        <!-- =================================
+             CLAIM FOUND ITEM
+             ================================= -->
+
         <?php elseif ($canClaim): ?>
 
-            <section class="app-panel detail-action-panel">
+            <section
+                class="app-panel detail-action-panel detail-claim-panel"
+            >
 
                 <h3>Does this item belong to you?</h3>
 
                 <p>
-                    Submit an ownership claim with identifying details.
-                    Campus staff will review your claim before returning
-                    the item.
+
+                    Submit an ownership claim with
+                    identifying details. Campus staff
+                    will review your proof before
+                    returning the item.
+
                 </p>
 
                 <?php if ($viewer): ?>
 
-                    <a href="claim-item.php?id=<?= $itemId ?>"
-                       class="app-btn">
+                    <a
+                        href="claim-item.php?id=<?= $itemId ?>"
+                        class="app-btn"
+                    >
 
                         Claim This Item
 
@@ -533,7 +873,10 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
                 <?php else: ?>
 
-                    <a href="login.php" class="app-btn">
+                    <a
+                        href="login.php"
+                        class="app-btn"
+                    >
 
                         Log in to Claim
 
@@ -543,6 +886,10 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
             </section>
 
+        <!-- =================================
+             OVERDUE FOUND ITEM
+             ================================= -->
+
         <?php elseif ($isFound && $isOverdue): ?>
 
             <section class="app-panel detail-action-panel">
@@ -550,11 +897,18 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                 <h3>Awaiting staff review</h3>
 
                 <p>
-                    This item has remained unclaimed for at least
-                    30 days. Contact campus staff for assistance.
+
+                    This item has remained unclaimed
+                    for at least 30 days. Contact campus
+                    staff for further assistance.
+
                 </p>
 
             </section>
+
+        <!-- =================================
+             LOST ITEM ACTIONS
+             ================================= -->
 
         <?php else: ?>
 
@@ -563,12 +917,17 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
                 <h3>Looking for this item?</h3>
 
                 <p>
-                    Browse found items to see whether someone
-                    has reported your belongings.
+
+                    Browse found items to see whether
+                    someone has reported your missing
+                    belongings.
+
                 </p>
 
-                <a href="listings.php?type=found"
-                   class="app-btn app-btn-secondary">
+                <a
+                    href="listings.php?type=found"
+                    class="app-btn app-btn-secondary"
+                >
 
                     Browse Found Items
 
@@ -582,15 +941,17 @@ $canClaim = $isFound && !$isOwner && !$isOverdue;
 
 </main>
 
-<!-- ================= FOOTER ================= -->
+<!-- =========================================
+     APPLICATION FOOTER
+     ========================================= -->
 
 <footer class="app-footer">
 
     &copy; <?= date('Y') ?> Campus Lost &amp; Found
+
     &middot; Dong-Eui University
 
 </footer>
 
 </body>
-
 </html>

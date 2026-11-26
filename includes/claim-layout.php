@@ -1,14 +1,30 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/claim-access.php';
 
-// Display the shared page header.
+// =========================================
+// Shared Claims Layout
+// =========================================
+
 function claim_header(
     string $title,
     string $prefix = ''
 ): void {
+
     $message = claim_take_flash();
+
+    $viewer = current_user();
+
+    $base = claim_e($prefix);
+
+    $isStaff = in_array(
+        $viewer['role'] ?? '',
+        ['staff', 'admin'],
+        true
+    );
+
 ?>
 
 <!DOCTYPE html>
@@ -19,120 +35,289 @@ function claim_header(
     <meta charset="UTF-8">
 
     <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+          content="width=device-width, initial-scale=1">
 
-    <title>
-        <?= claim_e($title) ?> | Campus Lost & Found
-    </title>
+    <title><?= claim_e($title) ?> | Campus Lost &amp; Found</title>
 
     <link rel="stylesheet"
-          href="<?= claim_e($prefix) ?>assets/css/style.css">
+          href="<?= $base ?>assets/css/style.css">
 
     <link rel="stylesheet"
-          href="<?= claim_e($prefix) ?>assets/css/layout.css">
+          href="<?= $base ?>assets/css/layout.css">
 
     <link rel="stylesheet"
-          href="<?= claim_e($prefix) ?>assets/css/forms.css">
+          href="<?= $base ?>assets/css/forms.css">
+
+    <link rel="stylesheet"
+          href="<?= $base ?>assets/css/app.css">
 
     <style>
 
         .claim-container {
-            max-width: 900px;
-            margin: 30px auto;
-            padding: 20px;
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        .claim-page-title {
+            margin-bottom: 22px;
         }
 
         .claim-card {
-            border: 1px solid #ccc;
-            border-radius: 10px;
-            padding: 20px;
-            margin: 15px 0;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
         }
 
-        .claim-card textarea {
-            width: 100%;
-            min-height: 120px;
-            box-sizing: border-box;
+        .claim-card h2 {
+            font-size: 19px;
+            margin-bottom: 12px;
+        }
+
+        .claim-card h3 {
+            font-size: 16px;
         }
 
         .claim-card p {
             overflow-wrap: anywhere;
+            line-height: 1.6;
+        }
+
+        .claim-card textarea {
+            width: 100%;
+            min-height: 150px;
+            box-sizing: border-box;
+            resize: vertical;
         }
 
         .claim-card form {
-            margin: 12px 0;
+            margin: 12px 0 0;
         }
 
         .claim-message {
-            padding: 12px;
-            border: 1px solid #888;
-            border-radius: 6px;
+            padding: 14px 18px;
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow-wrap: anywhere;
+        }
+
+        .claim-error {
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 18px;
+        }
+
+        .claim-notice {
+            background: #eff6ff;
+            color: #1e40af;
+            border-radius: 8px;
+            padding: 16px;
+            margin: 18px 0;
+            font-size: 13px;
+        }
+
+        .claim-muted {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .claim-back {
+            display: inline-block;
+            margin-bottom: 20px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .claim-actions {
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
         }
 
         .claim-card button {
-            margin: 5px;
-            padding: 8px 16px;
             cursor: pointer;
         }
 
-        .claim-nav {
-            margin: 20px 0;
+        @media (max-width: 600px) {
+
+            .claim-container {
+                padding: 20px 16px;
+            }
+
+            .claim-card {
+                padding: 18px;
+            }
+
+            .claim-actions {
+                flex-direction: column;
+            }
+
+            .claim-actions .app-btn {
+                width: 100%;
+            }
         }
 
     </style>
 
 </head>
 
-<body>
+<body class="app-page">
 
-<main class="claim-container">
+<header class="app-header">
 
-    <h1><?= claim_e($title) ?></h1>
+    <div class="app-container">
 
-    <nav class="claim-nav">
+        <div class="app-header-inner">
 
-        <a href="<?= $prefix ?>listings.php">
-            Listings
-        </a> |
+            <div class="app-brand">
 
-        <a href="<?= $prefix ?>my-claims.php">
-            My Claims
-        </a>
+                <div class="app-logo">LF</div>
 
-        <?php if (
-            in_array(
-                current_user()['role'] ?? '',
-                ['staff', 'admin'],
-                true
-            )
-        ): ?>
+                <div>
+                    <h1>Campus Lost &amp; Found</h1>
+                    <p>Dong-Eui University</p>
+                </div>
 
-            |
+            </div>
 
-            <a href="<?= $prefix ?>staff/claims.php">
-                Staff Claims
+            <div class="app-user">
+
+                <?php if ($viewer): ?>
+
+                    <span>
+                        <?= claim_e($viewer['full_name']) ?>
+                    </span>
+
+                    <a href="<?= $base ?>profile.php"
+                       class="app-btn app-btn-secondary">
+                        My Profile
+                    </a>
+
+                    <form method="post"
+                          action="<?= $base ?>logout.php">
+
+                        <?= csrf_field() ?>
+
+                        <button type="submit"
+                                class="app-btn app-btn-secondary">
+                            Log out
+                        </button>
+
+                    </form>
+
+                <?php else: ?>
+
+                    <a href="<?= $base ?>login.php"
+                       class="app-btn">
+                        Log in
+                    </a>
+
+                <?php endif; ?>
+
+            </div>
+
+        </div>
+
+        <nav class="app-nav" aria-label="Main navigation">
+
+            <a href="<?= $base ?>listings.php">
+                All Items
             </a>
 
-        <?php endif; ?>
+            <a href="<?= $base ?>listings.php?type=lost">
+                Lost Items
+            </a>
 
-    </nav>
+            <a href="<?= $base ?>listings.php?type=found">
+                Found Items
+            </a>
+
+            <?php if ($viewer): ?>
+
+                <a href="<?= $base ?>my-claims.php">
+                    My Claims
+                </a>
+
+            <?php endif; ?>
+
+            <?php if (
+                $isStaff &&
+                is_file(__DIR__ . '/../public/staff/claims.php')
+            ): ?>
+
+                <a href="<?= $base ?>staff/claims.php">
+                    Staff Claims
+                </a>
+
+            <?php endif; ?>
+
+            <a href="<?= $base ?>report-lost.php">
+                + Report Lost
+            </a>
+
+            <a href="<?= $base ?>report-found.php"
+               class="app-nav-primary">
+                + Report Found
+            </a>
+
+        </nav>
+
+    </div>
+
+</header>
+
+<main class="claim-container app-main">
+
+    <div class="claim-page-title">
+
+        <h2><?= claim_e($title) ?></h2>
+
+    </div>
 
     <?php if ($message !== ''): ?>
 
-        <p class="claim-message" role="status">
+        <div class="claim-message" role="status">
 
             <?= claim_e($message) ?>
 
-        </p>
+        </div>
 
     <?php endif; ?>
 
 <?php
+
 }
 
+// =========================================
+// Shared Claims Footer
+// =========================================
 
-// Display the shared page footer.
 function claim_footer(): void
 {
-    echo '</main></body></html>';
+?>
+
+</main>
+
+<footer class="app-footer">
+
+    &copy; <?= date('Y') ?> Campus Lost &amp; Found
+    &middot; Dong-Eui University
+
+</footer>
+
+</body>
+</html>
+
+<?php
 }
