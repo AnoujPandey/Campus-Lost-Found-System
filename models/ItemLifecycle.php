@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ActivityLog.php';
 require_once __DIR__ . '/../includes/claim-access.php';
+require_once __DIR__ . '/../includes/match-lifecycle.php';
 
 class ItemLifecycle
 {
@@ -44,7 +45,6 @@ class ItemLifecycle
         string $newStatus,
         string $action
     ): void {
-
         $stmt = claim_sql(
             $this->db,
             "UPDATE items
@@ -77,7 +77,6 @@ class ItemLifecycle
         int $itemId,
         int $staffId
     ): void {
-
         claim_actor($this->db, $staffId, true);
 
         claim_transaction(
@@ -114,7 +113,7 @@ class ItemLifecycle
 
                 $claim = $claims[0];
 
-                // Mark found item as returned
+                // Mark the found item as returned
                 $this->changeStatus(
                     $itemId,
                     $staffId,
@@ -123,7 +122,7 @@ class ItemLifecycle
                     'Item returned to approved claimant'
                 );
 
-                // Retrieve confirmed lost report
+                // Retrieve the confirmed lost report
                 $match = claim_sql(
                     $this->db,
                     "SELECT lost_item_id
@@ -134,7 +133,6 @@ class ItemLifecycle
 
                 // Resolve related lost report if ownership matches
                 if ($match) {
-
                     $lostId = (int) $match['lost_item_id'];
                     $lostItem = $this->lockItem($lostId);
 
@@ -144,7 +142,6 @@ class ItemLifecycle
                         (int) $lostItem['user_id'] ===
                             (int) $claim['claimant_id']
                     ) {
-
                         $this->changeStatus(
                             $lostId,
                             $staffId,
@@ -154,6 +151,8 @@ class ItemLifecycle
                         );
                     }
                 }
+
+                // Preserve successful recovery history
             }
         );
     }
@@ -216,7 +215,6 @@ class ItemLifecycle
         int $itemId,
         int $staffId
     ): void {
-
         claim_actor($this->db, $staffId, true);
 
         claim_transaction(
@@ -235,6 +233,14 @@ class ItemLifecycle
                     );
                 }
 
+                // Release obsolete confirmed matches
+                release_item_matches(
+                    $this->db,
+                    $itemId,
+                    $staffId,
+                    'item expiry'
+                );
+
                 // Retrieve pending claims
                 $pendingClaims = claim_sql(
                     $this->db,
@@ -248,7 +254,6 @@ class ItemLifecycle
 
                 // Cancel pending claims
                 foreach ($pendingClaims as $claim) {
-
                     $claimId = (int) $claim['claim_id'];
 
                     claim_sql(
@@ -263,9 +268,8 @@ class ItemLifecycle
                     $this->log->create([
                         'user_id' => $staffId,
                         'item_id' => $itemId,
-                        'action' =>
-                            'Claim #' . $claimId .
-                            ' cancelled due to item expiry',
+                        'action' => 'Claim #' . $claimId
+                            . ' cancelled due to item expiry',
                         'old_status' => 'pending',
                         'new_status' => 'cancelled'
                     ]);

@@ -27,6 +27,10 @@ try {
     http_response_code(400);
     exit(claim_e($e->getMessage()));
 
+} catch (DomainException $e) {
+    http_response_code(409);
+    exit(claim_e($e->getMessage()));
+
 } catch (Throwable $e) {
     http_response_code(500);
     exit(claim_e(claim_error($e)));
