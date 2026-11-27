@@ -335,7 +335,7 @@ function claim_header(
 <?php endif; ?>
 
             <a href="<?= $base ?>report-found.php"
-               class="app-nav-primary">
+               class="<?= basename($_SERVER['PHP_SELF']) === 'report-found.php' ? 'active' : '' ?>">
                 + Report Found
             </a>
 
