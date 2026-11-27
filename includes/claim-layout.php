@@ -329,48 +329,23 @@ function claim_header(
 
         </nav>
 
-        <!-- Staff management navigation -->
+        <!-- Role-specific management navigation -->
 
-        <?php if ($isStaff): ?>
+        <?php if ($navActor['role_name'] ?? '' === 'staff'): ?>
 
-            <nav class="claim-staff-nav"
-                 aria-label="Staff management navigation">
+            <nav class="claim-staff-nav" aria-label="Staff management navigation">
+                <span class="claim-staff-label">Staff Management</span>
+                <a href="<?= $base ?>staff/claims.php">Staff Claims</a>
+                <a href="<?= $base ?>staff/items.php">Returns &amp; Expiry</a>
+                <a href="<?= $base ?>staff/activity-logs.php">Activity Logs</a>
+            </nav>
 
-                <span class="claim-staff-label">
-                    Staff Management
-                </span>
+        <?php elseif (($navActor['role_name'] ?? '') === 'admin'): ?>
 
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/claims.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/claims.php">
-                        Staff Claims
-                    </a>
-
-                <?php endif; ?>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/items.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/items.php">
-                        Returns &amp; Expiry
-                    </a>
-
-                <?php endif; ?>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/activity-logs.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/activity-logs.php">
-                        Activity Logs
-                    </a>
-                    <a href="<?= $base ?>admin/dashboard.php">Admin Dashboard</a>
-
-                <?php endif; ?>
-
+            <nav class="claim-staff-nav" aria-label="Administration navigation">
+                <span class="claim-staff-label">Administration</span>
+                <a href="<?= $base ?>admin/dashboard.php">Admin Dashboard</a>
+                <a href="<?= $base ?>admin/users.php">User Management</a>
             </nav>
 
         <?php endif; ?>
