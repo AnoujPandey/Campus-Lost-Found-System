@@ -18,9 +18,6 @@ function claim_sql(
 }
 
 
-// Execute operations within a database transaction.
-
-
 // Verify the user's account and role.
 function claim_actor(
     PDO $db,
