@@ -18,6 +18,7 @@ if (is_logged_in()) {
 $email = '';
 $errors = [];
 $registered = ($_GET['registered'] ?? '') === '1';
+$logged_out = ($_GET['logged_out'] ?? '') === '1';
 
 // Process login form
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -101,6 +102,11 @@ function escape_login_html(string $value): string {
     <?php if ($registered) { ?>
         <p style="color: green;">Registration successful! Please log in.</p>
     <?php } ?>
+
+    <!-- Logout success message -->
+     <?php if ($logged_out) { ?>
+    <p style="color: green;">You have successfully logged out.</p>
+     <?php } ?>
 
     <!-- General error message -->
     <?php if (isset($errors['general'])) { ?>
