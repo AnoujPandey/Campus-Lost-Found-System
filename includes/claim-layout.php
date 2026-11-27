@@ -309,10 +309,12 @@ function claim_header(
                 <a href="<?= $base ?>admin/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Admin Dashboard</a>
                 <a href="<?= $base ?>admin/users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>">User Management</a>
             <?php elseif ($navRole === 'staff'): ?>
+                <a href="<?= $base ?>contact.php" class="<?= $currentPage === 'contact.php' ? 'active' : '' ?>">Contact</a>
                 <a href="<?= $base ?>staff/claims.php" class="<?= $currentPage === 'claims.php' ? 'active' : '' ?>">Staff Claims</a>
                 <a href="<?= $base ?>staff/items.php" class="<?= $currentPage === 'items.php' ? 'active' : '' ?>">Returns &amp; Expiry</a>
                 <a href="<?= $base ?>staff/activity-logs.php" class="<?= $currentPage === 'activity-logs.php' ? 'active' : '' ?>">Activity Logs</a>
             <?php elseif ($navRole === 'user'): ?>
+                <a href="<?= $base ?>contact.php" class="<?= $currentPage === 'contact.php' ? 'active' : '' ?>">Contact</a>
                 <a href="<?= $base ?>my-claims.php" class="<?= $currentPage === 'my-claims.php' ? 'active' : '' ?>">My Claims</a>
                 <a href="<?= $base ?>report-lost.php" class="<?= $currentPage === 'report-lost.php' ? 'active' : '' ?>">+ Report Lost</a>
                 <a href="<?= $base ?>report-found.php" class="<?= $currentPage === 'report-found.php' ? 'active' : '' ?>">+ Report Found</a>
