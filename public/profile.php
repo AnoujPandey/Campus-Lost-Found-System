@@ -448,8 +448,6 @@ $profileFields = [
             <?php endif; ?>
             <a href="profile.php" class="active" aria-current="page">My Profile</a>
         </nav>
-            </nav>
-        <?php endif; ?>
 
 
     </div>
