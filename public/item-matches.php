@@ -39,8 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     claim_post();
 
     if (!$isStaff) {
-        http_response_code(403);
-        exit('Staff access required.');
+        claim_access_denied(
+            'Only campus staff can manage confirmed matches.',
+            $actor,
+            '',
+            'staff'
+        );
     }
 
     try {
