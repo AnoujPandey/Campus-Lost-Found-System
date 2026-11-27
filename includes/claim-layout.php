@@ -312,27 +312,13 @@ function claim_header(
                 All Items
             </a>
 
-            <a href="<?= $base ?>listings.php?type=lost">
-                Lost Items
-            </a>
-
-            <a href="<?= $base ?>listings.php?type=found">
-                Found Items
-            </a>
+            <a href="<?= $base ?>listings.php?type=lost" class="<?= basename($_SERVER['PHP_SELF']) === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
+            <a href="<?= $base ?>listings.php?type=found" class="<?= basename($_SERVER['PHP_SELF']) === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
 
             <?php if ($viewer): ?>
-                <?php if ($isStudent): ?>
-<a href="<?= $base ?>my-claims.php">
-                    My Claims
-                </a>
-<?php endif; ?>
+                <a href="<?= $base ?>my-claims.php" class="<?= basename($_SERVER['PHP_SELF']) === 'my-claims.php' ? 'active' : '' ?>">My Claims</a>
+                <a href="<?= $base ?>report-lost.php" class="<?= basename($_SERVER['PHP_SELF']) === 'report-lost.php' ? 'active' : '' ?>">+ Report Lost</a>
             <?php endif; ?>
-
-            <?php if (!$viewer || $isStudent): ?>
-<a href="<?= $base ?>report-lost.php">
-                + Report Lost
-            </a>
-<?php endif; ?>
 
             <a href="<?= $base ?>report-found.php"
                class="<?= basename($_SERVER['PHP_SELF']) === 'report-found.php' ? 'active' : '' ?>">
