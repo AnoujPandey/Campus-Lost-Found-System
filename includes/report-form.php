@@ -262,16 +262,9 @@ function report_old(string $field): string
 
             <a href="listings.php?type=found">Found Items</a>
 
-            <?php if ($reportActor['role_name'] === 'user'): ?>
-<a href="my-claims.php">My Claims</a>
-<?php endif; ?>
+            <a href="my-claims.php">My Claims</a>
 
-            <?php if ($reportActor['role_name'] === 'user'): ?>
-<a href="report-lost.php"
-               class="<?= !$isFound ? 'active' : '' ?>">
-                + Report Lost
-            </a>
-<?php endif; ?>
+            <a href="report-lost.php" class="<?= !$isFound ? 'active' : '' ?>">+ Report Lost</a>
 
             <a href="report-found.php"
                class="<?= $isFound ? 'active' : '' ?>">
