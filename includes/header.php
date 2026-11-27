@@ -66,7 +66,7 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
                 <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
                 <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
-                <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
+                <a href="<?= $base_url ?>admin/dashboard.php#contact-messages" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Contact Messages</a>
                 <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
                 <a href="<?= $base_url ?>admin/users.php" class="<?= app_nav_active('users.php', $current_page) ?>">User Management</a>
             </nav>
