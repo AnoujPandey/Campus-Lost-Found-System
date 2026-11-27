@@ -3,12 +3,19 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// This project is served from /Campus-Lost-Found-System/public under the standard XAMPP htdocs setup.
-$base_url = '/Campus-Lost-Found-System/public';
+require_once __DIR__ . '/csrf.php';
 
+$base_url = '/Campus-Lost-Found-System/public/';
 $is_logged_in = isset($_SESSION['user_id']);
-$role = $_SESSION['role'] ?? ($_SESSION['role_name'] ?? '');
+$role = $_SESSION['role_name'] ?? ($_SESSION['role'] ?? '');
 $is_staff = in_array($role, ['admin', 'staff'], true);
+$is_student = $is_logged_in && !$is_staff;
+$current_page = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
+
+function app_nav_active(string $page, string $currentPage): string
+{
+    return $page === $currentPage ? 'active' : '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,50 +23,57 @@ $is_staff = in_array($role, ['admin', 'staff'], true);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Campus Lost &amp; Found</title>
-    <style>
-        * { box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #1e293b; display: flex; flex-direction: column; min-height: 100vh; }
-        header { background: #0f172a; color: #fff; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-        header .brand { font-size: 18px; font-weight: bold; color: #fff; text-decoration: none; }
-        header nav a { color: #e2e8f0; text-decoration: none; margin-left: 16px; font-size: 14px; }
-        header nav a:hover { color: #38bdf8; }
-        main { flex: 1; width: 100%; max-width: 1050px; margin: 28px auto; background: #fff; padding: 26px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-        h1, h2, h3 { margin-top: 0; color: #0f172a; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
-        input[type="text"], input[type="email"], input[type="password"], select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px; }
-        button, .btn { display: inline-block; background: #0284c7; color: #fff; border: none; padding: 9px 16px; border-radius: 5px; cursor: pointer; text-decoration: none; font-size: 14px; }
-        button:hover, .btn:hover { background: #0369a1; }
-        .btn-sm { padding: 5px 10px; font-size: 12px; }
-        .btn-success { background: #16a34a; }
-        .btn-danger { background: #dc2626; }
-        .alert-success { background: #dcfce7; color: #166534; padding: 12px; border-radius: 5px; margin-bottom: 16px; }
-        .alert-error { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 5px; margin-bottom: 16px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
-        th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; vertical-align: top; }
-        th { background: #f8fafc; }
-    </style>
+    <link rel="stylesheet" href="<?= $base_url ?>assets/css/style.css">
+    <link rel="stylesheet" href="<?= $base_url ?>assets/css/layout.css">
+    <link rel="stylesheet" href="<?= $base_url ?>assets/css/forms.css">
+    <link rel="stylesheet" href="<?= $base_url ?>assets/css/app.css">
 </head>
-<body>
-<header>
-    <a class="brand" href="<?= $base_url ?>/listings.php">Campus Lost &amp; Found</a>
-    <nav>
-        <a href="<?= $base_url ?>/listings.php">Browse Items</a>
-        <a href="<?= $base_url ?>/report-lost.php">Report Lost</a>
-        <a href="<?= $base_url ?>/report-found.php">Report Found</a>
-        <a href="<?= $base_url ?>/contact.php">Contact</a>
-        <?php if ($is_logged_in): ?>
-            <a href="<?= $base_url ?>/my-claims.php">My Claims</a>
-            <a href="<?= $base_url ?>/profile.php">Profile</a>
-            <?php if ($is_staff): ?>
-                <a href="<?= $base_url ?>/staff/claims.php">Staff Claims</a>
-                <a href="<?= $base_url ?>/admin/dashboard.php">Administration</a>
+<body class="app-page">
+<header class="app-header">
+    <div class="app-container">
+        <div class="app-header-inner">
+            <a class="app-brand" href="<?= $base_url ?>listings.php" style="text-decoration:none;color:inherit;">
+                <div class="app-logo" aria-hidden="true">LF</div>
+                <div>
+                    <h1>Campus Lost &amp; Found</h1>
+                    <p>Dong-Eui University</p>
+                </div>
+            </a>
+            <div class="app-user">
+                <?php if ($is_logged_in): ?>
+                    <span><?= htmlspecialchars($_SESSION['full_name'] ?? 'Account', ENT_QUOTES, 'UTF-8') ?></span>
+                    <a href="<?= $base_url ?>profile.php" class="app-btn app-btn-secondary">My Profile</a>
+                    <form method="post" action="<?= $base_url ?>logout.php">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="app-btn app-btn-secondary">Log out</button>
+                    </form>
+                <?php else: ?>
+                    <a href="<?= $base_url ?>login.php" class="app-btn app-btn-secondary">Log in</a>
+                    <a href="<?= $base_url ?>register.php" class="app-btn">Register</a>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <nav class="app-nav" aria-label="Main navigation">
+            <a href="<?= $base_url ?>listings.php" class="<?= app_nav_active('listings.php', $current_page) ?>">All Items</a>
+            <a href="<?= $base_url ?>listings.php?type=lost">Lost Items</a>
+            <a href="<?= $base_url ?>listings.php?type=found">Found Items</a>
+            <?php if ($is_student): ?>
+                <a href="<?= $base_url ?>my-claims.php" class="<?= app_nav_active('my-claims.php', $current_page) ?>">My Claims</a>
+                <a href="<?= $base_url ?>report-lost.php" class="<?= app_nav_active('report-lost.php', $current_page) ?>">+ Report Lost</a>
             <?php endif; ?>
-            <a href="<?= $base_url ?>/logout.php">Logout</a>
-        <?php else: ?>
-            <a href="<?= $base_url ?>/login.php">Login</a>
-            <a href="<?= $base_url ?>/register.php">Register</a>
+            <a href="<?= $base_url ?>report-found.php" class="<?= app_nav_active('report-found.php', $current_page) ?>">+ Report Found</a>
+            <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
+        </nav>
+
+        <?php if ($is_staff): ?>
+            <nav class="app-nav" aria-label="Staff management navigation">
+                <a href="<?= $base_url ?>staff/claims.php">Staff Claims</a>
+                <a href="<?= $base_url ?>staff/items.php">Returns &amp; Expiry</a>
+                <a href="<?= $base_url ?>staff/activity-logs.php">Activity Logs</a>
+                <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
+            </nav>
         <?php endif; ?>
-    </nav>
+    </div>
 </header>
-<main>
+<main class="app-container app-main">
