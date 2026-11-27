@@ -6,12 +6,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Contact messages are available only to authenticated users.
-if (empty($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
-
 $success = '';
 $error = '';
 
