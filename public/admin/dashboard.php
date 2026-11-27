@@ -1,47 +1,50 @@
 <?php
+
+declare(strict_types=1);
+
 require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/../../includes/csrf.php';
+require_once __DIR__ . '/../../includes/claim-access.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+$actor = claim_require($pdo, false, '../login.php');
 
-$role = $_SESSION['role'] ?? ($_SESSION['role_name'] ?? '');
-if (!isset($_SESSION['user_id']) || !in_array($role, ['admin', 'staff'], true)) {
-    header('Location: ../login.php');
-    exit;
+if ($actor['role_name'] !== 'admin') {
+    claim_access_denied(
+        'The administration dashboard is available to administrators only.',
+        $actor,
+        '../'
+    );
 }
 
 $feedback = '';
+
 $allowedActions = [
     'mark_read' => ['new', 'read', 'Message marked as read.'],
     'mark_replied' => ['read', 'replied', 'Message marked as replied.']
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $messageId = filter_input(INPUT_POST, 'message_id', FILTER_VALIDATE_INT);
-    $action = $_POST['action'] ?? '';
+    claim_post();
 
-    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
-        $feedback = 'Invalid security token. Refresh the page and try again.';
-    } elseif ($action === 'delete' && $messageId) {
-        $statement = $pdo->prepare('DELETE FROM contact_messages WHERE message_id = :id');
-        $statement->execute(['id' => $messageId]);
+    $messageId = claim_id($_POST['message_id'] ?? null);
+    $action = (string) ($_POST['action'] ?? '');
+
+    if ($action === 'delete') {
+        $statement = $pdo->prepare(
+            'DELETE FROM contact_messages WHERE message_id = ?'
+        );
+        $statement->execute([$messageId]);
         $feedback = $statement->rowCount() === 1
             ? 'Message deleted.'
             : 'Message was not found.';
-    } elseif ($messageId && isset($allowedActions[$action])) {
+    } elseif (isset($allowedActions[$action])) {
         [$expectedStatus, $newStatus, $successMessage] = $allowedActions[$action];
+
         $statement = $pdo->prepare(
             'UPDATE contact_messages
-             SET status = :new_status
-             WHERE message_id = :id AND status = :expected_status'
+             SET status = ?
+             WHERE message_id = ? AND status = ?'
         );
-        $statement->execute([
-            'new_status' => $newStatus,
-            'id' => $messageId,
-            'expected_status' => $expectedStatus
-        ]);
+        $statement->execute([$newStatus, $messageId, $expectedStatus]);
         $feedback = $statement->rowCount() === 1
             ? $successMessage
             : 'Message was not found or its status has already changed.';
@@ -53,79 +56,141 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $totalUsers = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
 $totalItems = (int) $pdo->query('SELECT COUNT(*) FROM items')->fetchColumn();
 $totalClaims = (int) $pdo->query('SELECT COUNT(*) FROM claims')->fetchColumn();
-$newMessages = (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'new'")->fetchColumn();
+$newMessages = (int) $pdo->query(
+    "SELECT COUNT(*) FROM contact_messages WHERE status = 'new'"
+)->fetchColumn();
 
 $messages = $pdo->query(
-    "SELECT message_id, user_id, name, email, subject, message, status, created_at
+    "SELECT message_id, name, email, subject, message, status, created_at
      FROM contact_messages
      ORDER BY FIELD(status, 'new', 'read', 'replied'), created_at DESC"
-)->fetchAll();
+)->fetchAll(PDO::FETCH_ASSOC);
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
 
-<h2>Administration Dashboard</h2>
-<p>Welcome, <strong><?= htmlspecialchars($_SESSION['full_name'] ?? 'Staff', ENT_QUOTES, 'UTF-8') ?></strong>
-   (<?= htmlspecialchars($role, ENT_QUOTES, 'UTF-8') ?>).</p>
+<style>
+.admin-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin: 20px 0 28px;
+}
+.admin-summary-card {
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+.admin-summary-card span {
+    display: block;
+    color: #64748b;
+    font-size: 13px;
+}
+.admin-summary-card strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 27px;
+}
+.admin-section {
+    margin: 26px 0 14px;
+}
+.admin-table-wrap {
+    overflow-x: auto;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.admin-table th, .admin-table td {
+    padding: 13px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+}
+.admin-table th {
+    background: #f8fafc;
+    color: #475569;
+    white-space: nowrap;
+}
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table form { margin: 0; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-feedback {
+    padding: 12px 15px;
+    margin: 16px 0;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+}
+.admin-muted { color: #64748b; font-size: 12px; }
+@media (max-width: 600px) {
+    .admin-table th, .admin-table td { padding: 10px; }
+}
+</style>
+
+<h2>Admin Dashboard</h2>
+<p class="admin-muted">A quick overview of the system and incoming contact messages.</p>
 
 <?php if ($feedback !== ''): ?>
-    <div class="alert-success"><?= htmlspecialchars($feedback, ENT_QUOTES, 'UTF-8') ?></div>
+    <div class="admin-feedback" role="status"><?= claim_e($feedback) ?></div>
 <?php endif; ?>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px;margin:20px 0;">
-    <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:16px;border-radius:6px;">
-        <div>Registered Users</div><strong style="font-size:26px;"><?= $totalUsers ?></strong>
-    </div>
-    <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:16px;border-radius:6px;">
-        <div>Lost &amp; Found Items</div><strong style="font-size:26px;"><?= $totalItems ?></strong>
-    </div>
-    <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:16px;border-radius:6px;">
-        <div>Submitted Claims</div><strong style="font-size:26px;"><?= $totalClaims ?></strong>
-    </div>
-    <div style="background:#fef3c7;border:1px solid #f59e0b;padding:16px;border-radius:6px;">
-        <div>New Contact Messages</div><strong style="font-size:26px;"><?= $newMessages ?></strong>
-    </div>
+<div class="admin-summary">
+    <div class="admin-summary-card"><span>Registered users</span><strong><?= $totalUsers ?></strong></div>
+    <div class="admin-summary-card"><span>Lost &amp; found items</span><strong><?= $totalItems ?></strong></div>
+    <div class="admin-summary-card"><span>Claims submitted</span><strong><?= $totalClaims ?></strong></div>
+    <div class="admin-summary-card"><span>New messages</span><strong><?= $newMessages ?></strong></div>
 </div>
 
-<h3>Contact &amp; Support Messages</h3>
-<div style="overflow-x:auto;">
-<table>
+<h3 class="admin-section">Contact Messages</h3>
+<div class="admin-table-wrap">
+<table class="admin-table">
     <thead>
-        <tr><th>ID</th><th>Sender</th><th>Subject &amp; Message</th><th>Status</th><th>Received</th><th>Actions</th></tr>
+        <tr>
+            <th>Sender</th>
+            <th>Message</th>
+            <th>Status</th>
+            <th>Received</th>
+            <th>Actions</th>
+        </tr>
     </thead>
     <tbody>
-    <?php if ($messages): ?>
+    <?php if (!$messages): ?>
+        <tr><td colspan="5" style="text-align:center;">No contact messages.</td></tr>
+    <?php else: ?>
         <?php foreach ($messages as $row): ?>
             <tr>
-                <td>#<?= (int) $row['message_id'] ?></td>
                 <td>
-                    <strong><?= htmlspecialchars($row['name'], ENT_QUOTES, 'UTF-8') ?></strong><br>
-                    <small><?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?></small>
+                    <strong><?= claim_e($row['name']) ?></strong><br>
+                    <span class="admin-muted"><?= claim_e($row['email']) ?></span>
                 </td>
                 <td>
-                    <strong><?= htmlspecialchars($row['subject'], ENT_QUOTES, 'UTF-8') ?></strong>
-                    <p style="margin:6px 0 0;"><?= nl2br(htmlspecialchars($row['message'], ENT_QUOTES, 'UTF-8')) ?></p>
+                    <strong><?= claim_e($row['subject']) ?></strong>
+                    <p style="margin:6px 0 0;"><?= nl2br(claim_e($row['message'])) ?></p>
                 </td>
-                <td><strong><?= strtoupper(htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8')) ?></strong></td>
-                <td><small><?= htmlspecialchars($row['created_at'], ENT_QUOTES, 'UTF-8') ?></small></td>
+                <td><?= claim_e(ucfirst($row['status'])) ?></td>
+                <td><span class="admin-muted"><?= claim_e($row['created_at']) ?></span></td>
                 <td>
-                    <form method="POST" action="" style="display:flex;flex-direction:column;gap:5px;">
+                    <form method="post" class="admin-actions">
                         <?= csrf_field() ?>
                         <input type="hidden" name="message_id" value="<?= (int) $row['message_id'] ?>">
                         <?php if ($row['status'] === 'new'): ?>
-                            <button type="submit" name="action" value="mark_read" class="btn-sm">Mark Read</button>
+                            <button class="app-btn app-btn-secondary" type="submit" name="action" value="mark_read">Mark read</button>
+                        <?php elseif ($row['status'] === 'read'): ?>
+                            <button class="app-btn app-btn-secondary" type="submit" name="action" value="mark_replied">Mark replied</button>
                         <?php endif; ?>
-                        <?php if ($row['status'] === 'read'): ?>
-                            <button type="submit" name="action" value="mark_replied" class="btn-sm btn-success">Mark Replied</button>
-                        <?php endif; ?>
-                        <button type="submit" name="action" value="delete" class="btn-sm btn-danger"
-                                onclick="return confirm('Delete this message permanently?');">Delete</button>
+                        <button class="app-btn app-btn-secondary" type="submit" name="action" value="delete"
+                                onclick="return confirm('Delete this contact message?');">Delete</button>
                     </form>
                 </td>
             </tr>
         <?php endforeach; ?>
-    <?php else: ?>
-        <tr><td colspan="6" style="text-align:center;">No contact messages found.</td></tr>
     <?php endif; ?>
     </tbody>
 </table>
