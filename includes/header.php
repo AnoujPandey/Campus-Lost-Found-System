@@ -76,7 +76,7 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>staff/items.php" class="<?= app_nav_active('items.php', $current_page) ?>">Returns &amp; Expiry</a>
                 <a href="<?= $base_url ?>staff/activity-logs.php" class="<?= app_nav_active('activity-logs.php', $current_page) ?>">Activity Logs</a>
             </nav>
-        <?php else: ?>
+        <?php elseif ($is_student): ?>
             <nav class="app-nav" aria-label="Student navigation">
                 <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
                 <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
