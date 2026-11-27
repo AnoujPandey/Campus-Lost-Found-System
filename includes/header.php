@@ -10,8 +10,9 @@ $is_logged_in = isset($_SESSION['user_id']);
 $role = (isset($actor['role_name']) && is_string($actor['role_name']))
     ? $actor['role_name']
     : ($_SESSION['role_name'] ?? ($_SESSION['role'] ?? ''));
-$is_staff = in_array($role, ['admin', 'staff'], true);
-$is_student = $is_logged_in && !$is_staff;
+$is_staff = $role === 'staff';
+$is_admin = $role === 'admin';
+$is_student = $is_logged_in && $role === 'user';
 $current_page = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
 
 function app_nav_active(string $page, string $currentPage): string
@@ -56,7 +57,7 @@ function app_nav_active(string $page, string $currentPage): string
             </div>
         </div>
 
-        <?php if ($role === 'admin'): ?>
+        <?php if ($is_admin): ?>
             <nav class="app-nav" aria-label="Administration navigation">
                 <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
                 <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
@@ -65,8 +66,18 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
                 <a href="<?= $base_url ?>admin/users.php" class="<?= app_nav_active('users.php', $current_page) ?>">User Management</a>
             </nav>
+        <?php elseif ($is_staff): ?>
+            <nav class="app-nav" aria-label="Staff navigation">
+                <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
+                <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
+                <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
+                <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
+                <a href="<?= $base_url ?>staff/claims.php" class="<?= app_nav_active('claims.php', $current_page) ?>">Staff Claims</a>
+                <a href="<?= $base_url ?>staff/items.php" class="<?= app_nav_active('items.php', $current_page) ?>">Returns &amp; Expiry</a>
+                <a href="<?= $base_url ?>staff/activity-logs.php" class="<?= app_nav_active('activity-logs.php', $current_page) ?>">Activity Logs</a>
+            </nav>
         <?php else: ?>
-            <nav class="app-nav" aria-label="Main navigation">
+            <nav class="app-nav" aria-label="Student navigation">
                 <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
                 <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
                 <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
@@ -77,13 +88,6 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>report-found.php" class="<?= app_nav_active('report-found.php', $current_page) ?>">+ Report Found</a>
                 <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
             </nav>
-            <?php if ($role === 'staff'): ?>
-                <nav class="app-nav" aria-label="Staff management navigation">
-                    <a href="<?= $base_url ?>staff/claims.php">Staff Claims</a>
-                    <a href="<?= $base_url ?>staff/items.php">Returns &amp; Expiry</a>
-                    <a href="<?= $base_url ?>staff/activity-logs.php">Activity Logs</a>
-                </nav>
-            <?php endif; ?>
         <?php endif; ?>
     </div>
 </header>
