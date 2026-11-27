@@ -161,38 +161,34 @@ claim_header('Claim management', '../');
         color: #64748b;
     }
 
-    /* Status filters */
+    /* Interactive statistics filters */
 
-    .staff-tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 20px;
-    }
-
-    .staff-tab {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 7px;
-        padding: 9px 14px;
-        font-size: 13px;
-        font-weight: 500;
-        color: #475569;
+    .staff-stat {
+        display: block;
         text-decoration: none;
+        cursor: pointer;
+        transition: background 0.2s, border-color 0.2s;
     }
 
-    .staff-tab:hover {
+    .staff-stat:hover {
+        background: #f8fafc;
         border-color: #93c5fd;
         text-decoration: none;
     }
 
-    .staff-tab.active {
-        background: #2563eb;
-        color: #fff;
+    .staff-stat.active {
+        background: #eff6ff;
         border-color: #2563eb;
+        box-shadow: 0 0 0 1px #2563eb;
+    }
+
+    .staff-stat.active .staff-stat-label {
+        color: #2563eb;
+    }
+
+    .staff-stat:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 3px;
     }
 
     /* Claim cards */
@@ -341,43 +337,23 @@ claim_header('Claim management', '../');
     to their rightful owners.
 </p>
 
-<!-- ================= DASHBOARD STATISTICS ================= -->
+<!-- Clickable claim statistics -->
 
-<section class="staff-stats">
-
-    <?php foreach ($counts as $key => $count): ?>
-
-        <div class="staff-stat">
-
-            <span class="staff-stat-label">
-                <?= claim_e(ucfirst($key)) ?> claims
-            </span>
-
-            <span class="staff-stat-value staff-<?= claim_e($key) ?>">
-                <?= $count ?>
-            </span>
-
-        </div>
-
-    <?php endforeach; ?>
-
-</section>
-
-<!-- ================= STATUS FILTERS ================= -->
-
-<nav class="staff-tabs" aria-label="Filter claims">
+<nav class="staff-stats" aria-label="Filter claims">
 
     <?php foreach ($allowedStatuses as $filter): ?>
 
-        <a
-            href="claims.php?status=<?= rawurlencode($filter) ?>"
-            class="staff-tab <?= $status === $filter ? 'active' : '' ?>"
-            <?= $status === $filter ? 'aria-current="page"' : '' ?>
-        >
+        <a href="claims.php?status=<?= rawurlencode($filter) ?>"
+           class="staff-stat <?= $status === $filter ? 'active' : '' ?>"
+           <?= $status === $filter ? 'aria-current="page"' : '' ?>>
 
-            <?= claim_e(ucfirst($filter)) ?>
+            <span class="staff-stat-label">
+                <?= claim_e(ucfirst($filter)) ?> claims
+            </span>
 
-            (<?= $counts[$filter] ?>)
+            <span class="staff-stat-value staff-<?= claim_e($filter) ?>">
+                <?= $counts[$filter] ?>
+            </span>
 
         </a>
 
@@ -417,7 +393,8 @@ claim_header('Claim management', '../');
 
 <?php foreach ($claims as $claim): ?>
 
-    <section class="claim-card">
+    <section class="claim-card"
+             id="claim-<?= (int) $claim['claim_id'] ?>">
 
         <div class="staff-card-header">
 
@@ -527,7 +504,7 @@ claim_header('Claim management', '../');
             <?php if ($claim['item_status'] === 'active'): ?>
 
                 <a
-                    href="../item-detail.php?id=<?= (int) $claim['item_id'] ?>"
+                    href="../item-detail.php?id=<?= (int) $claim['item_id'] ?>&amp;review_claim=<?= (int) $claim['claim_id'] ?>"
                     class="app-btn app-btn-secondary"
                 >
 

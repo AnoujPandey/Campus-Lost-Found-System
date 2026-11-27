@@ -441,9 +441,11 @@ $profileFields = [
                 Found Items
             </a>
 
-            <a href="my-claims.php">
+            <?php if ($user['role_name'] === 'user'): ?>
+<a href="my-claims.php">
                 My Claims
             </a>
+<?php endif; ?>
 
             <a href="profile.php"
                class="active"
@@ -451,9 +453,11 @@ $profileFields = [
                 My Profile
             </a>
 
-            <a href="report-lost.php">
+            <?php if ($user['role_name'] === 'user'): ?>
+<a href="report-lost.php">
                 + Report Lost
             </a>
+<?php endif; ?>
 
             <a href="report-found.php"
                class="app-nav-primary">
@@ -461,6 +465,14 @@ $profileFields = [
             </a>
 
         </nav>
+<?php if (in_array($user['role_name'], ['staff', 'admin'], true)): ?>
+    <nav class="app-nav" aria-label="Staff management">
+        <a href="staff/claims.php">Staff Claims</a>
+        <a href="staff/items.php">Returns &amp; Expiry</a>
+        <a href="staff/activity-logs.php">Activity Logs</a>
+    </nav>
+<?php endif; ?>
+
 
     </div>
 
@@ -599,7 +611,8 @@ $profileFields = [
 
                 <!-- My claims -->
 
-                <a href="my-claims.php" class="profile-action">
+                <?php if ($user['role_name'] === 'user'): ?>
+<a href="my-claims.php" class="profile-action">
 
                     <span class="profile-action-icon">
 
@@ -635,10 +648,12 @@ $profileFields = [
                     </span>
 
                 </a>
+<?php endif; ?>
 
                 <!-- Report lost -->
 
-                <a href="report-lost.php" class="profile-action">
+                <?php if ($user['role_name'] === 'user'): ?>
+<a href="report-lost.php" class="profile-action">
 
                     <span class="profile-action-icon">
 
@@ -674,6 +689,7 @@ $profileFields = [
                     </span>
 
                 </a>
+<?php endif; ?>
 
                 <!-- Report found -->
 

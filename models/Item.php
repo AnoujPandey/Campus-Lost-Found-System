@@ -18,6 +18,20 @@ class Item
     // 1. Create a lost or found item and record activity
     public function create(array $data): int
     {
+        $actor = claim_actor(
+            $this->db,
+            (int) $data['user_id']
+        );
+
+        if (
+            $data['item_type'] === 'lost' &&
+            $actor['role_name'] !== 'user'
+        ) {
+            throw new DomainException(
+                'Only students may report lost items.'
+            );
+        }
+
         return claim_transaction($this->db, function () use ($data): int {
             $sql = "INSERT INTO items
                     (user_id, category_id, location_id, item_name,

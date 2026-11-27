@@ -10,6 +10,19 @@ $actor = claim_require($pdo, true, '../login.php');
 $lifecycle = new ItemLifecycle($pdo);
 $error = '';
 
+$allowedViews = [
+    'claimed',
+    'overdue',
+    'returned',
+    'expired'
+];
+
+$view = $_GET['status'] ?? 'claimed';
+
+if (!in_array($view, $allowedViews, true)) {
+    $view = 'claimed';
+}
+
 // Process staff actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     claim_post();
@@ -29,7 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Invalid action.');
         }
 
-        claim_redirect('items.php');
+        claim_redirect(
+            'items.php?status=' .
+            ($action === 'return' ? 'claimed' : 'overdue')
+        );
 
     } catch (Throwable $e) {
         $error = claim_error($e);
@@ -58,6 +74,49 @@ foreach ($rows as $row) {
     $stats[$row['item_status']] = (int) $row['total'];
 }
 
+$historyItems = [];
+
+if (in_array($view, ['returned', 'expired'], true)) {
+    $historyItems = claim_sql(
+        $pdo,
+        "SELECT items.*,
+                categories.category_name,
+                locations.location_name
+         FROM items
+         JOIN categories
+             ON items.category_id = categories.category_id
+         JOIN locations
+             ON items.location_id = locations.location_id
+         WHERE items.item_type = 'found'
+           AND items.item_status = ?
+         ORDER BY items.item_id DESC",
+        [$view]
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+$dashboardCards = [
+    'claimed' => [
+        'label' => 'Awaiting handover',
+        'count' => count($claimedItems),
+        'color' => '#2563eb'
+    ],
+    'overdue' => [
+        'label' => 'Overdue items',
+        'count' => count($dueItems),
+        'color' => '#b45309'
+    ],
+    'returned' => [
+        'label' => 'Returned items',
+        'count' => $stats['returned'],
+        'color' => '#15803d'
+    ],
+    'expired' => [
+        'label' => 'Expired items',
+        'count' => $stats['expired'],
+        'color' => '#64748b'
+    ]
+];
+
 claim_header('Item lifecycle management', '../');
 
 ?>
@@ -75,6 +134,34 @@ claim_header('Item lifecycle management', '../');
         border: 1px solid #e2e8f0;
         border-radius: 10px;
         padding: 18px;
+    }
+
+    .lifecycle-stat {
+        display: block;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.2s, border-color 0.2s;
+    }
+
+    .lifecycle-stat:hover {
+        background: #f8fafc;
+        border-color: #93c5fd;
+        text-decoration: none;
+    }
+
+    .lifecycle-stat.active {
+        background: #eff6ff;
+        border-color: #2563eb;
+        box-shadow: 0 0 0 1px #2563eb;
+    }
+
+    .lifecycle-stat.active span {
+        color: #2563eb;
+    }
+
+    .lifecycle-stat:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 3px;
     }
 
     .lifecycle-stat span {
@@ -172,37 +259,32 @@ claim_header('Item lifecycle management', '../');
     </div>
 <?php endif; ?>
 
-<!-- Dashboard statistics -->
+<!-- Lifecycle navigation -->
 
-<div class="lifecycle-stats">
-    <div class="lifecycle-stat">
-        <span>Awaiting handover</span>
-        <strong style="color:#2563eb;">
-            <?= count($claimedItems) ?>
-        </strong>
-    </div>
+<nav class="lifecycle-stats"
+     aria-label="Filter lifecycle records">
 
-    <div class="lifecycle-stat">
-        <span>Overdue items</span>
-        <strong style="color:#b45309;">
-            <?= count($dueItems) ?>
-        </strong>
-    </div>
+    <?php foreach ($dashboardCards as $key => $card): ?>
 
-    <div class="lifecycle-stat">
-        <span>Returned items</span>
-        <strong style="color:#15803d;">
-            <?= $stats['returned'] ?>
-        </strong>
-    </div>
+        <a href="items.php?status=<?= rawurlencode($key) ?>"
+           class="lifecycle-stat <?= $view === $key ? 'active' : '' ?>"
+           <?= $view === $key ? 'aria-current="page"' : '' ?>>
 
-    <div class="lifecycle-stat">
-        <span>Expired items</span>
-        <strong style="color:#64748b;">
-            <?= $stats['expired'] ?>
-        </strong>
-    </div>
-</div>
+            <span>
+                <?= claim_e($card['label']) ?>
+            </span>
+
+            <strong style="color:<?= claim_e($card['color']) ?>;">
+                <?= (int) $card['count'] ?>
+            </strong>
+
+        </a>
+
+    <?php endforeach; ?>
+
+</nav>
+
+<?php if ($view === 'claimed'): ?>
 
 <!-- Items awaiting handover -->
 
@@ -260,6 +342,8 @@ claim_header('Item lifecycle management', '../');
         </form>
     </section>
 <?php endforeach; ?>
+
+<?php elseif ($view === 'overdue'): ?>
 
 <!-- Overdue items -->
 
@@ -325,5 +409,77 @@ claim_header('Item lifecycle management', '../');
         </form>
     </section>
 <?php endforeach; ?>
+
+<?php else: ?>
+
+    <h2 class="lifecycle-heading">
+        <?= $view === 'returned'
+            ? 'Returned items'
+            : 'Expired items' ?>
+    </h2>
+
+    <div class="claim-notice">
+        <?= $view === 'returned'
+            ? 'These found items have been successfully returned.'
+            : 'These found reports have expired. Expiration does not authorize disposal or donation.' ?>
+    </div>
+
+    <?php if (!$historyItems): ?>
+
+        <section class="claim-card lifecycle-empty">
+            No <?= claim_e($view) ?> items found.
+        </section>
+
+    <?php endif; ?>
+
+    <?php foreach ($historyItems as $item): ?>
+
+        <section class="claim-card lifecycle-item">
+
+            <div class="lifecycle-info">
+
+                <span class="app-badge">
+                    <?= claim_e(ucfirst($item['item_status'])) ?>
+                </span>
+
+                <h3>
+                    <?= claim_e($item['item_name']) ?>
+                </h3>
+
+                <div class="lifecycle-meta">
+
+                    <span>
+                        Item #<?= (int) $item['item_id'] ?>
+                    </span>
+
+                    <span>
+                        Category:
+                        <?= claim_e($item['category_name']) ?>
+                    </span>
+
+                    <span>
+                        Location:
+                        <?= claim_e($item['location_name']) ?>
+                    </span>
+
+                    <span>
+                        Reported:
+                        <?= claim_e($item['created_at']) ?>
+                    </span>
+
+                </div>
+
+            </div>
+
+            <a href="../item-detail.php?id=<?= (int) $item['item_id'] ?>"
+               class="app-btn app-btn-secondary">
+                View Report
+            </a>
+
+        </section>
+
+    <?php endforeach; ?>
+
+<?php endif; ?>
 
 <?php claim_footer(); ?>

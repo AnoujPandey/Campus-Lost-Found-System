@@ -16,11 +16,31 @@ function claim_header(
     $viewer = current_user();
     $base = claim_e($prefix);
 
-    $isStaff = in_array(
-        $viewer['role'] ?? '',
-        ['staff', 'admin'],
-        true
-    );
+    global $pdo;
+
+    $isStaff = false;
+    $isStudent = false;
+
+    if ($viewer) {
+        try {
+            $navActor = claim_actor(
+                $pdo,
+                (int) $viewer['user_id']
+            );
+
+            $isStaff = in_array(
+                $navActor['role_name'],
+                ['staff', 'admin'],
+                true
+            );
+
+            $isStudent =
+                $navActor['role_name'] === 'user';
+
+        } catch (DomainException $e) {
+            $viewer = null;
+        }
+    }
 ?>
 
 <!DOCTYPE html>
@@ -301,14 +321,18 @@ function claim_header(
             </a>
 
             <?php if ($viewer): ?>
-                <a href="<?= $base ?>my-claims.php">
+                <?php if ($isStudent): ?>
+<a href="<?= $base ?>my-claims.php">
                     My Claims
                 </a>
+<?php endif; ?>
             <?php endif; ?>
 
-            <a href="<?= $base ?>report-lost.php">
+            <?php if (!$viewer || $isStudent): ?>
+<a href="<?= $base ?>report-lost.php">
                 + Report Lost
             </a>
+<?php endif; ?>
 
             <a href="<?= $base ?>report-found.php"
                class="app-nav-primary">

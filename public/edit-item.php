@@ -14,7 +14,7 @@ require_once __DIR__ . '/../includes/upload-item-image.php';
 require_once __DIR__ . '/../models/Item.php';
 
 // Require authentication
-require_login('login.php');
+$editActor = claim_require($pdo);
 
 $user = current_user();
 
@@ -552,9 +552,13 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <a href="listings.php?type=found">Found Items</a>
 
-            <a href="my-claims.php">My Claims</a>
+            <?php if ($editActor['role_name'] === 'user'): ?>
+<a href="my-claims.php">My Claims</a>
+<?php endif; ?>
 
-            <a href="report-lost.php">+ Report Lost</a>
+            <?php if ($editActor['role_name'] === 'user'): ?>
+<a href="report-lost.php">+ Report Lost</a>
+<?php endif; ?>
 
             <a href="report-found.php"
                class="app-nav-primary">
@@ -564,6 +568,14 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
             </a>
 
         </nav>
+<?php if (in_array($editActor['role_name'], ['staff', 'admin'], true)): ?>
+    <nav class="app-nav" aria-label="Staff management">
+        <a href="staff/claims.php">Staff Claims</a>
+        <a href="staff/items.php">Returns &amp; Expiry</a>
+        <a href="staff/activity-logs.php">Activity Logs</a>
+    </nav>
+<?php endif; ?>
+
 
     </div>
 

@@ -13,7 +13,7 @@ require_once __DIR__ . '/../models/Item.php';
 require_once __DIR__ . '/../includes/claim-layout.php';
 
 // Require authenticated user
-$actor = claim_require($pdo);
+$actor = claim_require_student($pdo);
 
 // Validate item ID
 try {

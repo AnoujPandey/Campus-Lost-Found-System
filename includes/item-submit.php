@@ -5,9 +5,18 @@ require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/../models/Item.php';
 require_once __DIR__ . '/upload-item-image.php';
 
-require_login('login.php');
+$reportActor = claim_require($pdo);
 $formError = '';
 $itemType = basename($_SERVER['SCRIPT_NAME']) === 'report-found.php' ? 'found' : 'lost';
+
+if (
+    $itemType === 'lost' &&
+    $reportActor['role_name'] !== 'user'
+) {
+    claim_student_forbidden(
+        'Only students may report lost items.'
+    );
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {

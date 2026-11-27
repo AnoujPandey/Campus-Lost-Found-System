@@ -93,7 +93,49 @@ if ($isFound && $isActive) {
     $isOverdue = (bool) $stmt->fetchColumn();
 }
 
-$canClaim = $isActive && $isFound && !$isOwner && !$isOverdue;
+// Staff review mode
+$isReviewMode = false;
+$reviewBackUrl = '';
+
+if ($isStaff && isset($_GET['review_claim'])) {
+    $reviewClaimId = filter_input(
+        INPUT_GET,
+        'review_claim',
+        FILTER_VALIDATE_INT
+    );
+
+    if (!$reviewClaimId || $reviewClaimId < 1) {
+        http_response_code(400);
+        exit('Invalid claim ID.');
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT claim_id, claim_status
+         FROM claims
+         WHERE claim_id = ? AND item_id = ?"
+    );
+
+    $stmt->execute([$reviewClaimId, $itemId]);
+    $reviewClaim = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$reviewClaim) {
+        http_response_code(404);
+        exit('Claim not found for this item.');
+    }
+
+    $isReviewMode = true;
+
+    $reviewBackUrl = 'staff/claims.php?status=' .
+        rawurlencode($reviewClaim['claim_status']) .
+        '#claim-' . $reviewClaimId;
+}
+
+$canClaim = $isActive &&
+    $isFound &&
+    !$isOwner &&
+    !$isOverdue &&
+    !$isReviewMode &&
+    (!$viewer || ($actor['role_name'] ?? '') === 'user');
 
 $reportedDate = date(
     'F j, Y',
@@ -256,9 +298,15 @@ claim_header('Item details');
     }
 </style>
 
-<a href="listings.php" class="claim-back">
-    &larr; Back to listings
-</a>
+<?php if ($isReviewMode): ?>
+    <a href="<?= claim_e($reviewBackUrl) ?>" class="claim-back">
+        &larr; Back to Claim Review
+    </a>
+<?php else: ?>
+    <a href="listings.php" class="claim-back">
+        &larr; Back to listings
+    </a>
+<?php endif; ?>
 
 <!-- Item information -->
 
@@ -382,7 +430,26 @@ claim_header('Item details');
 
 <!-- Inactive item status -->
 
-<?php if (!$isActive): ?>
+<?php if ($isReviewMode): ?>
+    <section class="claim-card detail-action-panel detail-claim-panel">
+        <h3>Staff Claim Review</h3>
+
+        <p>
+            You are inspecting this report for Claim
+            #<?= (int) $reviewClaimId ?>.
+            Review the item details and photographs before
+            making an ownership decision.
+        </p>
+
+        <div class="detail-actions">
+            <a href="<?= claim_e($reviewBackUrl) ?>"
+               class="app-btn">
+                Back to Claim Review
+            </a>
+        </div>
+    </section>
+
+<?php elseif (!$isActive): ?>
     <section class="claim-card detail-action-panel">
         <h3>Report status</h3>
 
@@ -411,7 +478,7 @@ claim_header('Item details');
         <?php endif; ?>
 
         <div class="detail-actions">
-            <?php if ($isApprovedClaimant): ?>
+            <?php if ($isApprovedClaimant && !$isStaff): ?>
                 <a href="my-claims.php" class="app-btn app-btn-secondary">
                     Back to My Claims
                 </a>
@@ -460,6 +527,30 @@ claim_header('Item details');
     </section>
 
 <!-- Claim found item -->
+
+<?php elseif ($isStaff): ?>
+
+    <section class="claim-card detail-action-panel">
+        <h3>Staff Management</h3>
+
+        <p>
+            Review ownership requests and manage
+            item recovery.
+        </p>
+
+        <div class="detail-actions">
+
+            <a href="staff/claims.php" class="app-btn">
+                Manage Claims
+            </a>
+
+            <a href="staff/items.php"
+               class="app-btn app-btn-secondary">
+                Returns &amp; Expiry
+            </a>
+
+        </div>
+    </section>
 
 <?php elseif ($canClaim): ?>
     <section class="claim-card detail-action-panel detail-claim-panel">

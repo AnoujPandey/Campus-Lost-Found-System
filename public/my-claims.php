@@ -6,7 +6,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Claim.php';
 require_once __DIR__ . '/../includes/claim-layout.php';
 
-$actor = claim_require($pdo);
+$actor = claim_require_student($pdo);
 $userId = (int) $actor['user_id'];
 $claimModel = new Claim($pdo);
 

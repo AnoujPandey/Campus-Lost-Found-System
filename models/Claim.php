@@ -120,8 +120,8 @@ class Claim
         // Validate multilingual ownership proof.
         $proof = $this->validateProof($proofDescription);
 
-        // Verify that the claimant has an active account.
-        claim_actor($this->db, $claimantId);
+        // Only students may submit claims.
+        claim_student($this->db, $claimantId);
 
         return claim_transaction(
             $this->db,

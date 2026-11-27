@@ -215,14 +215,18 @@ $message = claim_take_flash();
             </a>
 
             <?php if ($viewer): ?>
-                <a href="my-claims.php">
+                <?php if ($viewer && ($actor['role_name'] ?? '') === 'user'): ?>
+<a href="my-claims.php">
                     My Claims
                 </a>
+<?php endif; ?>
             <?php endif; ?>
 
-            <a href="report-lost.php">
+            <?php if (!$viewer || ($actor['role_name'] ?? '') === 'user'): ?>
+<a href="report-lost.php">
                 + Report Lost
             </a>
+<?php endif; ?>
 
             <a href="report-found.php" class="app-nav-primary">
                 + Report Found
