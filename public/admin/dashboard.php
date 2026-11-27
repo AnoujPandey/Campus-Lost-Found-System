@@ -148,7 +148,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <div class="admin-summary-card"><span>New messages</span><strong><?= $newMessages ?></strong></div>
 </div>
 
-<h3 class="admin-section">Contact Messages</h3>
+<h3 class="admin-section" id="contact-messages">Contact Messages</h3>
 <div class="admin-table-wrap">
 <table class="admin-table">
     <thead>
