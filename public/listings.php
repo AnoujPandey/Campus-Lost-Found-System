@@ -212,6 +212,7 @@ $message = claim_take_flash();
                 <a href="admin/dashboard.php">Admin Dashboard</a>
                 <a href="admin/users.php">User Management</a>
             <?php else: ?>
+                <a href="report-lost.php">+ Report Lost</a>
                 <a href="report-found.php">+ Report Found</a>
                 <a href="contact.php">Contact</a>
             <?php endif; ?>
