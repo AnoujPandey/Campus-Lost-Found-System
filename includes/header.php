@@ -66,12 +66,16 @@ function app_nav_active(string $page, string $currentPage): string
             <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
         </nav>
 
-        <?php if ($is_staff): ?>
+        <?php if ($role === 'staff'): ?>
             <nav class="app-nav" aria-label="Staff management navigation">
                 <a href="<?= $base_url ?>staff/claims.php">Staff Claims</a>
                 <a href="<?= $base_url ?>staff/items.php">Returns &amp; Expiry</a>
                 <a href="<?= $base_url ?>staff/activity-logs.php">Activity Logs</a>
+            </nav>
+        <?php elseif ($role === 'admin'): ?>
+            <nav class="app-nav" aria-label="Administration navigation">
                 <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
+                <a href="<?= $base_url ?>admin/users.php" class="<?= app_nav_active('users.php', $current_page) ?>">User Management</a>
             </nav>
         <?php endif; ?>
     </div>
