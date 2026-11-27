@@ -5,7 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/csrf.php';
 
-$scriptDirectory = str_replace('\\\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/public/'));
+$scriptDirectory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/public/'));
 if (in_array(basename($scriptDirectory), ['admin', 'staff'], true)) {
     $scriptDirectory = dirname($scriptDirectory);
 }
