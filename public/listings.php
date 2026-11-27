@@ -228,7 +228,7 @@ $message = claim_take_flash();
             </a>
 <?php endif; ?>
 
-            <a href="report-found.php" class="app-nav-primary">
+            <a href="report-found.php" class="<?= basename($_SERVER['PHP_SELF']) === 'report-found.php' ? 'active' : '' ?>">
                 + Report Found
             </a>
 
