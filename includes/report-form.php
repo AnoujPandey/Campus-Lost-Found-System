@@ -278,12 +278,15 @@ function report_old(string $field): string
                 + Report Found
             </a>
 
+            <a href="contact.php">Contact</a>
+
         </nav>
 <?php if (in_array($reportActor['role_name'], ['staff', 'admin'], true)): ?>
     <nav class="app-nav" aria-label="Staff management">
         <a href="staff/claims.php">Staff Claims</a>
         <a href="staff/items.php">Returns &amp; Expiry</a>
         <a href="staff/activity-logs.php">Activity Logs</a>
+        <a href="admin/dashboard.php">Admin Dashboard</a>
     </nav>
 <?php endif; ?>
 
