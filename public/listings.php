@@ -232,6 +232,8 @@ $message = claim_take_flash();
                 + Report Found
             </a>
 
+            <a href="contact.php">Contact</a>
+
         </nav>
 
         <!-- Staff management navigation -->
@@ -261,6 +263,7 @@ $message = claim_take_flash();
                     <a href="staff/activity-logs.php">
                         Activity Logs
                     </a>
+                    <a href="admin/dashboard.php">Admin Dashboard</a>
                 <?php endif; ?>
 
             </nav>
