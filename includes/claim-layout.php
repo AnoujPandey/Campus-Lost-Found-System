@@ -331,7 +331,7 @@ function claim_header(
 
         <!-- Role-specific management navigation -->
 
-        <?php if ($navActor['role_name'] ?? '' === 'staff'): ?>
+        <?php if (($navActor['role_name'] ?? '') === 'staff'): ?>
 
             <nav class="claim-staff-nav" aria-label="Staff management navigation">
                 <span class="claim-staff-label">Staff Management</span>
