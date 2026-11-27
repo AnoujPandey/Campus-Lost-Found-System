@@ -177,6 +177,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 <td><?= claim_e(ucfirst($row['status'])) ?></td>
                 <td><span class="admin-muted"><?= claim_e($row['created_at']) ?></span></td>
                 <td>
+                    <a href="mailto:<?= claim_e($row['email']) ?>">Reply by email</a>
                     <form method="post" class="admin-actions">
                         <?= csrf_field() ?>
                         <input type="hidden" name="message_id" value="<?= (int) $row['message_id'] ?>">
