@@ -428,30 +428,26 @@ $profileFields = [
         </div>
 
         <nav class="app-nav" aria-label="Main navigation">
-
-            <a href="listings.php" class="<?= empty($_GET['type']) && basename($_SERVER['PHP_SELF']) === 'listings.php' ? 'active' : '' ?>">All Items</a>
-            <a href="listings.php?type=lost" class="<?= basename($_SERVER['PHP_SELF']) === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
-            <a href="listings.php?type=found" class="<?= basename($_SERVER['PHP_SELF']) === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
-
-            <?php if (in_array($user['role_name'], ['user', 'admin', 'staff'], true)): ?>
+            <a href="listings.php">All Items</a>
+            <a href="listings.php?type=lost">Lost Items</a>
+            <a href="listings.php?type=found">Found Items</a>
+            <?php if ($user['role_name'] === 'user'): ?>
                 <a href="my-claims.php">My Claims</a>
                 <a href="report-lost.php">+ Report Lost</a>
-            <?php endif; ?>
-
-            <a href="report-found.php">+ Report Found</a>
-            <a href="contact.php">Contact</a>
-            <a href="profile.php" class="active" aria-current="page">My Profile</a>
-
-        </nav>
-
-        <?php if (in_array($user['role_name'], ['staff', 'admin'], true)): ?>
-            <nav class="app-nav" aria-label="Staff management navigation">
+                <a href="report-found.php">+ Report Found</a>
+                <a href="contact.php">Contact</a>
+            <?php elseif ($user['role_name'] === 'staff'): ?>
+                <a href="contact.php">Contact</a>
                 <a href="staff/claims.php">Staff Claims</a>
                 <a href="staff/items.php">Returns &amp; Expiry</a>
                 <a href="staff/activity-logs.php">Activity Logs</a>
-                <?php if ($user['role_name'] === 'admin'): ?>
-                    <a href="admin/dashboard.php">Admin Dashboard</a>
-                <?php endif; ?>
+            <?php elseif ($user['role_name'] === 'admin'): ?>
+                <a href="contact.php">Contact</a>
+                <a href="admin/dashboard.php">Admin Dashboard</a>
+                <a href="admin/users.php">User Management</a>
+            <?php endif; ?>
+            <a href="profile.php" class="active" aria-current="page">My Profile</a>
+        </nav>
             </nav>
         <?php endif; ?>
 
