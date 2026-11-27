@@ -390,6 +390,8 @@ duplicating its records under normal sequential use.
 
 ### Staff
 
+- Create found item reports.
+- Cannot submit ownership claims or lost reports.
 - Review ownership claims.
 - Approve or reject pending claims.
 - Confirm and remove eligible item matches.
@@ -747,6 +749,35 @@ succeeded and database records remained consistent.
 
 These tests do not establish that every possible
 combination of concurrent operations is free of deadlocks.
+
+---
+
+### Course-aligned refactoring — November 27, 2026
+
+The implementation was simplified to follow the Web
+Programming II lecture examples more closely.
+
+- Replaced nine anonymous transaction callbacks with
+  explicit beginTransaction(), commit() and rollBack().
+- Simplified matching result sorting using PHP array functions.
+- Removed the unused transaction callback helper.
+- Preserved prepared statements, database locking,
+  authorization checks and activity logging.
+- Retained multilingual input validation.
+
+Post-refactoring verification:
+
+- PHP syntax validation: 38/38 files passed.
+- Functional model regression tests: 12/12 passed.
+- Activity records generated during testing: 23.
+- Manual claim rejection passed at the model level.
+- Matching scores and equal-score ordering verified.
+- Temporary test database removed successfully.
+- Original demonstration database preserved.
+
+The regression tests cover the claims, matching, item
+management, lifecycle and activity logging modules.
+They do not replace full browser or administration testing.
 
 ---
 

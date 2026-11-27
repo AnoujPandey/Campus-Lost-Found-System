@@ -18,31 +18,6 @@ function claim_sql(
 }
 
 
-// Execute operations within a database transaction.
-function claim_transaction(
-    PDO $db,
-    callable $work
-): mixed {
-    $db->beginTransaction();
-
-    try {
-        $result = $work();
-
-        $db->commit();
-
-        return $result;
-
-    } catch (Throwable $e) {
-
-        if ($db->inTransaction()) {
-            $db->rollBack();
-        }
-
-        throw $e;
-    }
-}
-
-
 // Verify the user's account and role.
 function claim_actor(
     PDO $db,

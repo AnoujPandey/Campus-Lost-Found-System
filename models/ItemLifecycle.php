@@ -79,82 +79,91 @@ class ItemLifecycle
     ): void {
         claim_actor($this->db, $staffId, true);
 
-        claim_transaction(
-            $this->db,
-            function () use ($itemId, $staffId): void {
+        $this->db->beginTransaction();
 
-                $item = $this->lockItem($itemId);
+        try {
+
+            $item = $this->lockItem($itemId);
+
+            if (
+                $item['item_type'] !== 'found' ||
+                $item['item_status'] !== 'claimed'
+            ) {
+                throw new DomainException(
+                    'Only claimed found items can be returned.'
+                );
+            }
+
+            // Verify exactly one approved claim
+            $claims = claim_sql(
+                $this->db,
+                "SELECT claim_id, claimant_id
+                 FROM claims
+                 WHERE item_id = ?
+                   AND claim_status = 'approved'
+                 FOR UPDATE",
+                [$itemId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            if (count($claims) !== 1) {
+                throw new DomainException(
+                    'A valid approved claim is required.'
+                );
+            }
+
+            $claim = $claims[0];
+
+            // Mark the found item as returned
+            $this->changeStatus(
+                $itemId,
+                $staffId,
+                'claimed',
+                'returned',
+                'Item returned to approved claimant'
+            );
+
+            // Retrieve the confirmed lost report
+            $match = claim_sql(
+                $this->db,
+                "SELECT lost_item_id
+                 FROM matches
+                 WHERE found_item_id = ?",
+                [$itemId]
+            )->fetch(PDO::FETCH_ASSOC);
+
+            // Resolve related lost report if ownership matches
+            if ($match) {
+                $lostId = (int) $match['lost_item_id'];
+                $lostItem = $this->lockItem($lostId);
 
                 if (
-                    $item['item_type'] !== 'found' ||
-                    $item['item_status'] !== 'claimed'
+                    $lostItem['item_type'] === 'lost' &&
+                    $lostItem['item_status'] === 'active' &&
+                    (int) $lostItem['user_id'] ===
+                        (int) $claim['claimant_id']
                 ) {
-                    throw new DomainException(
-                        'Only claimed found items can be returned.'
+                    $this->changeStatus(
+                        $lostId,
+                        $staffId,
+                        'active',
+                        'returned',
+                        'Matched lost item recovered'
                     );
                 }
-
-                // Verify exactly one approved claim
-                $claims = claim_sql(
-                    $this->db,
-                    "SELECT claim_id, claimant_id
-                     FROM claims
-                     WHERE item_id = ?
-                       AND claim_status = 'approved'
-                     FOR UPDATE",
-                    [$itemId]
-                )->fetchAll(PDO::FETCH_ASSOC);
-
-                if (count($claims) !== 1) {
-                    throw new DomainException(
-                        'A valid approved claim is required.'
-                    );
-                }
-
-                $claim = $claims[0];
-
-                // Mark the found item as returned
-                $this->changeStatus(
-                    $itemId,
-                    $staffId,
-                    'claimed',
-                    'returned',
-                    'Item returned to approved claimant'
-                );
-
-                // Retrieve the confirmed lost report
-                $match = claim_sql(
-                    $this->db,
-                    "SELECT lost_item_id
-                     FROM matches
-                     WHERE found_item_id = ?",
-                    [$itemId]
-                )->fetch(PDO::FETCH_ASSOC);
-
-                // Resolve related lost report if ownership matches
-                if ($match) {
-                    $lostId = (int) $match['lost_item_id'];
-                    $lostItem = $this->lockItem($lostId);
-
-                    if (
-                        $lostItem['item_type'] === 'lost' &&
-                        $lostItem['item_status'] === 'active' &&
-                        (int) $lostItem['user_id'] ===
-                            (int) $claim['claimant_id']
-                    ) {
-                        $this->changeStatus(
-                            $lostId,
-                            $staffId,
-                            'active',
-                            'returned',
-                            'Matched lost item recovered'
-                        );
-                    }
-                }
-
-                // Preserve successful recovery history
             }
-        );
+
+            // Preserve successful recovery history
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 
     // =====================================
@@ -217,73 +226,82 @@ class ItemLifecycle
     ): void {
         claim_actor($this->db, $staffId, true);
 
-        claim_transaction(
-            $this->db,
-            function () use ($itemId, $staffId): void {
+        $this->db->beginTransaction();
 
-                $item = $this->lockItem($itemId);
+        try {
 
-                if (
-                    $item['item_type'] !== 'found' ||
-                    $item['item_status'] !== 'active' ||
-                    !(int) $item['due']
-                ) {
-                    throw new DomainException(
-                        'Item is not eligible for expiration.'
-                    );
-                }
+            $item = $this->lockItem($itemId);
 
-                // Release obsolete confirmed matches
-                release_item_matches(
-                    $this->db,
-                    $itemId,
-                    $staffId,
-                    'item expiry'
-                );
-
-                // Retrieve pending claims
-                $pendingClaims = claim_sql(
-                    $this->db,
-                    "SELECT claim_id
-                     FROM claims
-                     WHERE item_id = ?
-                       AND claim_status = 'pending'
-                     FOR UPDATE",
-                    [$itemId]
-                )->fetchAll(PDO::FETCH_ASSOC);
-
-                // Cancel pending claims
-                foreach ($pendingClaims as $claim) {
-                    $claimId = (int) $claim['claim_id'];
-
-                    claim_sql(
-                        $this->db,
-                        "UPDATE claims
-                         SET claim_status = 'cancelled'
-                         WHERE claim_id = ?
-                           AND claim_status = 'pending'",
-                        [$claimId]
-                    );
-
-                    $this->log->create([
-                        'user_id' => $staffId,
-                        'item_id' => $itemId,
-                        'action' => 'Claim #' . $claimId
-                            . ' cancelled due to item expiry',
-                        'old_status' => 'pending',
-                        'new_status' => 'cancelled'
-                    ]);
-                }
-
-                // Expire the found item
-                $this->changeStatus(
-                    $itemId,
-                    $staffId,
-                    'active',
-                    'expired',
-                    'Item expired after 30 days'
+            if (
+                $item['item_type'] !== 'found' ||
+                $item['item_status'] !== 'active' ||
+                !(int) $item['due']
+            ) {
+                throw new DomainException(
+                    'Item is not eligible for expiration.'
                 );
             }
-        );
+
+            // Release obsolete confirmed matches
+            release_item_matches(
+                $this->db,
+                $itemId,
+                $staffId,
+                'item expiry'
+            );
+
+            // Retrieve pending claims
+            $pendingClaims = claim_sql(
+                $this->db,
+                "SELECT claim_id
+                 FROM claims
+                 WHERE item_id = ?
+                   AND claim_status = 'pending'
+                 FOR UPDATE",
+                [$itemId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            // Cancel pending claims
+            foreach ($pendingClaims as $claim) {
+                $claimId = (int) $claim['claim_id'];
+
+                claim_sql(
+                    $this->db,
+                    "UPDATE claims
+                     SET claim_status = 'cancelled'
+                     WHERE claim_id = ?
+                       AND claim_status = 'pending'",
+                    [$claimId]
+                );
+
+                $this->log->create([
+                    'user_id' => $staffId,
+                    'item_id' => $itemId,
+                    'action' => 'Claim #' . $claimId
+                        . ' cancelled due to item expiry',
+                    'old_status' => 'pending',
+                    'new_status' => 'cancelled'
+                ]);
+            }
+
+            // Expire the found item
+            $this->changeStatus(
+                $itemId,
+                $staffId,
+                'active',
+                'expired',
+                'Item expired after 30 days'
+            );
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 }
