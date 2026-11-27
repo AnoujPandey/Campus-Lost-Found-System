@@ -147,15 +147,18 @@ class ItemMatcher
             }
         }
 
-        // Highest score first
-        usort(
-            $matches,
-            static function (array $a, array $b): int {
+        // Sort by highest score, then lowest item ID.
+        if (!empty($matches)) {
 
-                return ($b['match_score'] <=> $a['match_score'])
-                    ?: ($a['item_id'] <=> $b['item_id']);
-            }
-        );
+            $scores = array_column($matches, 'match_score');
+            $ids = array_column($matches, 'item_id');
+
+            array_multisort(
+                $scores, SORT_DESC, SORT_NUMERIC,
+                $ids, SORT_ASC, SORT_NUMERIC,
+                $matches
+            );
+        }
 
         return array_slice($matches, 0, $limit);
     }
@@ -257,89 +260,94 @@ class ItemMatcher
             );
         }
 
-        return claim_transaction(
-            $this->db,
-            function () use (
-                $lostId,
-                $foundId,
-                $staffId
-            ): int {
+        $this->db->beginTransaction();
 
-                // Lock both reports
-                $rows = claim_sql(
-                    $this->db,
-                    "SELECT item_id,
-                            item_type,
-                            item_status,
-                            created_at <= NOW() - INTERVAL 30 DAY AS due
-                     FROM items
-                     WHERE item_id IN (?, ?)
-                     ORDER BY item_id
-                     FOR UPDATE",
-                    [$lostId, $foundId]
-                )->fetchAll(PDO::FETCH_ASSOC);
+        try {
 
-                $items = array_column(
-                    $rows,
-                    null,
-                    'item_id'
+            // Lock both reports
+            $rows = claim_sql(
+                $this->db,
+                "SELECT item_id,
+                        item_type,
+                        item_status,
+                        created_at <= NOW() - INTERVAL 30 DAY AS due
+                 FROM items
+                 WHERE item_id IN (?, ?)
+                 ORDER BY item_id
+                 FOR UPDATE",
+                [$lostId, $foundId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            $items = array_column(
+                $rows,
+                null,
+                'item_id'
+            );
+
+            // Validate the selected pair
+            if (
+                !isset($items[$lostId], $items[$foundId]) ||
+                $items[$lostId]['item_type'] !== 'lost' ||
+                $items[$foundId]['item_type'] !== 'found' ||
+                $items[$lostId]['item_status'] !== 'active' ||
+                $items[$foundId]['item_status'] !== 'active' ||
+                (int) $items[$foundId]['due']
+            ) {
+                throw new DomainException(
+                    'Both reports must be eligible active lost and found items.'
                 );
-
-                // Validate the selected pair
-                if (
-                    !isset($items[$lostId], $items[$foundId]) ||
-                    $items[$lostId]['item_type'] !== 'lost' ||
-                    $items[$foundId]['item_type'] !== 'found' ||
-                    $items[$lostId]['item_status'] !== 'active' ||
-                    $items[$foundId]['item_status'] !== 'active' ||
-                    (int) $items[$foundId]['due']
-                ) {
-                    throw new DomainException(
-                        'Both reports must be eligible active lost and found items.'
-                    );
-                }
-
-                // Prevent multiple confirmed pairs
-                $existing = claim_sql(
-                    $this->db,
-                    "SELECT match_id
-                     FROM matches
-                     WHERE lost_item_id = ?
-                        OR found_item_id = ?
-                     FOR UPDATE",
-                    [$lostId, $foundId]
-                )->fetch();
-
-                if ($existing) {
-                    throw new DomainException(
-                        'A confirmed match already exists. Remove the previous match first.'
-                    );
-                }
-
-                // Save confirmed match
-                claim_sql(
-                    $this->db,
-                    "INSERT INTO matches
-                     (lost_item_id, found_item_id, matched_by)
-                     VALUES (?, ?, ?)",
-                    [$lostId, $foundId, $staffId]
-                );
-
-                $matchId = (int) $this->db->lastInsertId();
-
-                // Record activity
-                $log = new ActivityLog($this->db);
-
-                $log->create([
-                    'user_id' => $staffId,
-                    'item_id' => $foundId,
-                    'action' => 'Match #' . $matchId .
-                        ' confirmed with lost item #' . $lostId
-                ]);
-
-                return $matchId;
             }
-        );
+
+            // Prevent multiple confirmed pairs
+            $existing = claim_sql(
+                $this->db,
+                "SELECT match_id
+                 FROM matches
+                 WHERE lost_item_id = ?
+                    OR found_item_id = ?
+                 FOR UPDATE",
+                [$lostId, $foundId]
+            )->fetch();
+
+            if ($existing) {
+                throw new DomainException(
+                    'A confirmed match already exists. Remove the previous match first.'
+                );
+            }
+
+            // Save confirmed match
+            claim_sql(
+                $this->db,
+                "INSERT INTO matches
+                 (lost_item_id, found_item_id, matched_by)
+                 VALUES (?, ?, ?)",
+                [$lostId, $foundId, $staffId]
+            );
+
+            $matchId = (int) $this->db->lastInsertId();
+
+            // Record activity
+            $log = new ActivityLog($this->db);
+
+            $log->create([
+                'user_id' => $staffId,
+                'item_id' => $foundId,
+                'action' => 'Match #' . $matchId .
+                    ' confirmed with lost item #' . $lostId
+            ]);
+
+            $this->db->commit();
+
+            return $matchId;
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 
     // =====================================
@@ -391,63 +399,68 @@ class ItemMatcher
             throw new DomainException('Match not found.');
         }
 
-        claim_transaction(
-            $this->db,
-            function () use (
-                $matchId,
-                $staffId,
-                $match
-            ): void {
+        $this->db->beginTransaction();
 
-                // Lock both related items
-                $statuses = claim_sql(
-                    $this->db,
-                    "SELECT item_status
-                     FROM items
-                     WHERE item_id IN (?, ?)
-                     ORDER BY item_id
-                     FOR UPDATE",
-                    [
-                        $match['lost_item_id'],
-                        $match['found_item_id']
-                    ]
-                )->fetchAll(PDO::FETCH_COLUMN);
+        try {
 
-                // Protect approved and completed handovers
-                if (
-                    in_array('claimed', $statuses, true) ||
-                    in_array('returned', $statuses, true)
-                ) {
-                    throw new DomainException(
-                        'A match involved in an approved or completed handover cannot be removed.'
-                    );
-                }
+            // Lock both related items
+            $statuses = claim_sql(
+                $this->db,
+                "SELECT item_status
+                 FROM items
+                 WHERE item_id IN (?, ?)
+                 ORDER BY item_id
+                 FOR UPDATE",
+                [
+                    $match['lost_item_id'],
+                    $match['found_item_id']
+                ]
+            )->fetchAll(PDO::FETCH_COLUMN);
 
-                // Delete confirmed match
-                $statement = claim_sql(
-                    $this->db,
-                    "DELETE FROM matches
-                     WHERE match_id = ?",
-                    [$matchId]
+            // Protect approved and completed handovers
+            if (
+                in_array('claimed', $statuses, true) ||
+                in_array('returned', $statuses, true)
+            ) {
+                throw new DomainException(
+                    'A match involved in an approved or completed handover cannot be removed.'
                 );
-
-                if ($statement->rowCount() !== 1) {
-                    throw new DomainException(
-                        'Match no longer exists.'
-                    );
-                }
-
-                // Record removal
-                $log = new ActivityLog($this->db);
-
-                $log->create([
-                    'user_id' => $staffId,
-                    'item_id' => (int) $match['found_item_id'],
-                    'action' => 'Match #' . $matchId .
-                        ' removed from lost item #' .
-                        $match['lost_item_id']
-                ]);
             }
-        );
+
+            // Delete confirmed match
+            $statement = claim_sql(
+                $this->db,
+                "DELETE FROM matches
+                 WHERE match_id = ?",
+                [$matchId]
+            );
+
+            if ($statement->rowCount() !== 1) {
+                throw new DomainException(
+                    'Match no longer exists.'
+                );
+            }
+
+            // Record removal
+            $log = new ActivityLog($this->db);
+
+            $log->create([
+                'user_id' => $staffId,
+                'item_id' => (int) $match['found_item_id'],
+                'action' => 'Match #' . $matchId .
+                    ' removed from lost item #' .
+                    $match['lost_item_id']
+            ]);
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 }
