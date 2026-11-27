@@ -305,7 +305,6 @@ function claim_header(
             <a href="<?= $base ?>listings.php" class="<?= $currentPage === 'listings.php' && $currentType === '' ? 'active' : '' ?>">All Items</a>
             <a href="<?= $base ?>listings.php?type=lost" class="<?= $currentPage === 'listings.php' && $currentType === 'lost' ? 'active' : '' ?>">Lost Items</a>
             <a href="<?= $base ?>listings.php?type=found" class="<?= $currentPage === 'listings.php' && $currentType === 'found' ? 'active' : '' ?>">Found Items</a>
-            <a href="<?= $base ?>contact.php" class="<?= $currentPage === 'contact.php' ? 'active' : '' ?>">Contact</a>
             <?php if ($navRole === 'admin'): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Admin Dashboard</a>
                 <a href="<?= $base ?>admin/users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>">User Management</a>
