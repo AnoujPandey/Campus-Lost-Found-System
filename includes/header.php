@@ -5,7 +5,11 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/csrf.php';
 
-$base_url = '/Campus-Lost-Found-System/public/';
+$scriptDirectory = str_replace('\\\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/public/'));
+if (in_array(basename($scriptDirectory), ['admin', 'staff'], true)) {
+    $scriptDirectory = dirname($scriptDirectory);
+}
+$base_url = rtrim($scriptDirectory, '/') . '/';
 $is_logged_in = isset($_SESSION['user_id']);
 $role = (isset($actor['role_name']) && is_string($actor['role_name']))
     ? $actor['role_name']
