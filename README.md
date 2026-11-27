@@ -15,9 +15,43 @@ manage item returns and expire overdue found reports.
 | Member | Responsibilities |
 |---|---|
 | Anouj Pandey | Claims, matching, item lifecycle and activity logging |
-| Anish | Lost and found reporting, search, editing and image uploads |
+| Anish Kafle | Lost & Found Item Management: reporting, database persistence, image uploads, search/filtering, listings, item details, owner-only editing and report closure |
 | Kabiraj | Authentication, registration, sessions, roles and profiles |
 | Topendra | Administration, contact system and demonstration data |
+
+
+### Anish Kafle — Detailed Contribution
+
+Anish Kafle is responsible for the **Lost & Found Item Management module**, covering the complete item-reporting and management workflow.
+
+**Implemented responsibilities:**
+- Lost-item report submission.
+- Found-item report submission.
+- Saving item reports to the MySQL database.
+- Secure item-photo uploads, including file type and size validation.
+- Browsing and displaying lost and found item listings.
+- Individual item detail pages.
+- Keyword search and filtering by item type, category and location.
+- Owner-only editing of eligible item reports.
+- Owner-only closure of eligible reports.
+- Server-side validation, CSRF protection integration and ownership checks for item-management actions.
+- Integration with the shared authentication, database and item-lifecycle components.
+
+**Main files associated with this module:**
+- `models/Item.php`
+- `includes/item-submit.php`
+- `includes/item-form-data.php`
+- `includes/report-form.php`
+- `includes/upload-item-image.php`
+- `public/report-lost.php`
+- `public/report-found.php`
+- `public/listings.php`
+- `public/item-detail.php`
+- `public/edit-item.php`
+- `public/close-item.php`
+- `public/image.php`
+
+Authentication, registration, claims/matching and administration/contact workflows are separate team responsibilities; Anish's contribution is the item-management functionality and its integration with those shared modules.
 
 ---
 
