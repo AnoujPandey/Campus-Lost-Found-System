@@ -32,7 +32,10 @@ class Item
             );
         }
 
-        return claim_transaction($this->db, function () use ($data): int {
+        $this->db->beginTransaction();
+
+        try {
+
             $sql = "INSERT INTO items
                     (user_id, category_id, location_id, item_name,
                      description, item_type, date_lost_found, image_path)
@@ -67,8 +70,18 @@ class Item
                 'new_status' => 'active'
             ]);
 
+            $this->db->commit();
+
             return $itemId;
-        });
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 
     // 2. Get all active items
@@ -215,98 +228,109 @@ class Item
     // 6. Close an owned report and release obsolete matches
     public function closeOwned(int $itemId, int $userId): bool
     {
-        return claim_transaction(
-            $this->db,
-            function () use ($itemId, $userId): bool {
+        $this->db->beginTransaction();
 
-                // Verify ownership and lock the report
-                $item = claim_sql(
+        try {
+
+            // Verify ownership and lock the report
+            $item = claim_sql(
+                $this->db,
+                "SELECT item_id, item_status
+                 FROM items
+                 WHERE item_id = ?
+                   AND user_id = ?
+                   AND item_status = 'active'
+                 FOR UPDATE",
+                [$itemId, $userId]
+            )->fetch(PDO::FETCH_ASSOC);
+
+            if (!$item) {
+                $this->db->commit();
+
+                return false;
+            }
+
+            // Release matches or block an unresolved handover
+            release_item_matches(
+                $this->db,
+                $itemId,
+                $userId,
+                'report closure'
+            );
+
+            $log = new ActivityLog($this->db);
+
+            // Retrieve pending claims
+            $pendingClaims = claim_sql(
+                $this->db,
+                "SELECT claim_id
+                 FROM claims
+                 WHERE item_id = ?
+                   AND claim_status = 'pending'
+                 FOR UPDATE",
+                [$itemId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            // Cancel pending claims
+            foreach ($pendingClaims as $claim) {
+                $claimId = (int) $claim['claim_id'];
+
+                claim_sql(
                     $this->db,
-                    "SELECT item_id, item_status
-                     FROM items
-                     WHERE item_id = ?
-                       AND user_id = ?
-                       AND item_status = 'active'
-                     FOR UPDATE",
-                    [$itemId, $userId]
-                )->fetch(PDO::FETCH_ASSOC);
-
-                if (!$item) {
-                    return false;
-                }
-
-                // Release matches or block an unresolved handover
-                release_item_matches(
-                    $this->db,
-                    $itemId,
-                    $userId,
-                    'report closure'
+                    "UPDATE claims
+                     SET claim_status = 'cancelled'
+                     WHERE claim_id = ?
+                       AND claim_status = 'pending'",
+                    [$claimId]
                 );
 
-                $log = new ActivityLog($this->db);
-
-                // Retrieve pending claims
-                $pendingClaims = claim_sql(
-                    $this->db,
-                    "SELECT claim_id
-                     FROM claims
-                     WHERE item_id = ?
-                       AND claim_status = 'pending'
-                     FOR UPDATE",
-                    [$itemId]
-                )->fetchAll(PDO::FETCH_ASSOC);
-
-                // Cancel pending claims
-                foreach ($pendingClaims as $claim) {
-                    $claimId = (int) $claim['claim_id'];
-
-                    claim_sql(
-                        $this->db,
-                        "UPDATE claims
-                         SET claim_status = 'cancelled'
-                         WHERE claim_id = ?
-                           AND claim_status = 'pending'",
-                        [$claimId]
-                    );
-
-                    $log->create([
-                        'user_id' => $userId,
-                        'item_id' => $itemId,
-                        'action' => 'Claim #' . $claimId
-                            . ' cancelled due to report closure',
-                        'old_status' => 'pending',
-                        'new_status' => 'cancelled'
-                    ]);
-                }
-
-                // Close the report
-                $stmt = claim_sql(
-                    $this->db,
-                    "UPDATE items
-                     SET item_status = 'closed'
-                     WHERE item_id = ?
-                       AND user_id = ?
-                       AND item_status = 'active'",
-                    [$itemId, $userId]
-                );
-
-                if ($stmt->rowCount() !== 1) {
-                    throw new DomainException(
-                        'Unable to close this report.'
-                    );
-                }
-
-                // Record the status transition
                 $log->create([
                     'user_id' => $userId,
                     'item_id' => $itemId,
-                    'action' => 'Item report closed by owner',
-                    'old_status' => 'active',
-                    'new_status' => 'closed'
+                    'action' => 'Claim #' . $claimId
+                        . ' cancelled due to report closure',
+                    'old_status' => 'pending',
+                    'new_status' => 'cancelled'
                 ]);
-
-                return true;
             }
-        );
+
+            // Close the report
+            $stmt = claim_sql(
+                $this->db,
+                "UPDATE items
+                 SET item_status = 'closed'
+                 WHERE item_id = ?
+                   AND user_id = ?
+                   AND item_status = 'active'",
+                [$itemId, $userId]
+            );
+
+            if ($stmt->rowCount() !== 1) {
+                throw new DomainException(
+                    'Unable to close this report.'
+                );
+            }
+
+            // Record the status transition
+            $log->create([
+                'user_id' => $userId,
+                'item_id' => $itemId,
+                'action' => 'Item report closed by owner',
+                'old_status' => 'active',
+                'new_status' => 'closed'
+            ]);
+
+            $this->db->commit();
+
+            return true;
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 }
