@@ -350,6 +350,23 @@ These credentials apply to newly seeded demonstration accounts.
 
 Existing accounts and passwords are not overwritten.
 
+### Create an administrator account for local demonstration
+
+For safety, the demo seed does not create a public, predictable administrator
+login. First register a normal account through the application, then promote
+that account using phpMyAdmin or the MySQL command line:
+
+```sql
+UPDATE users
+SET role_id = (SELECT role_id FROM roles WHERE role_name = 'admin')
+WHERE email = 'YOUR_REGISTERED_EMAIL';
+```
+
+Replace `YOUR_REGISTERED_EMAIL` with the email address you registered.
+Then log out and log back in so the new role is loaded into your session.
+Never promote an account you do not control, and do not use a demo account
+for a production administrator.
+
 WARNING:
 
 These are publicly known demonstration credentials.
