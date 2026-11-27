@@ -56,9 +56,9 @@ function app_nav_active(string $page, string $currentPage): string
 
         <nav class="app-nav" aria-label="Main navigation">
             <a href="<?= $base_url ?>listings.php" class="<?= app_nav_active('listings.php', $current_page) ?>">All Items</a>
-            <a href="<?= $base_url ?>listings.php?type=lost">Lost Items</a>
-            <a href="<?= $base_url ?>listings.php?type=found">Found Items</a>
-            <?php if ($is_student): ?>
+            <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
+            <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
+            <?php if ($is_logged_in): ?>
                 <a href="<?= $base_url ?>my-claims.php" class="<?= app_nav_active('my-claims.php', $current_page) ?>">My Claims</a>
                 <a href="<?= $base_url ?>report-lost.php" class="<?= app_nav_active('report-lost.php', $current_page) ?>">+ Report Lost</a>
             <?php endif; ?>
