@@ -59,9 +59,42 @@ VALUES
     );
 
 COMMIT;
+--4. Sample contact messages(Topendra)
+INSERT INTO contact_messages (
+    sender_name,
+    sender_email,
+    subject,
+    message,
+    status
+)
+VALUES
+    ( 
+        'Topendra Magar',
+        'top37@campus.edu',
+        'Lost Student ID near Central Library',
+        'I lost my student ID card on the 3rd floor reading room of Central Library (Jungang Dosogwan) yesterday.',
+        'unread'
+    ),
+    (
+        'Pandey Anuj',
+        'pandey12@campus.edu',
+        'Question about claim verification',
+        'How long does it take for staff or admin to verify a claim for a found charger at Engineering Building 1?',
+        'read'
+    ),
+    (
+        'Anish Kafle',
+        'anish22@campus.edu',
+        'Found wireless earphones at Student Union',
+        'I handed in a pair of white wireless earphones at the Student Union Building desk.',
+        'resolved'
+    );
+COMMIT;
+    
+    
 
 
--- 4. Verify essential seed data
+-- 5. Verify essential seed data
 
 SELECT * FROM roles;
 SELECT * FROM categories;
