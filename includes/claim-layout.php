@@ -339,6 +339,8 @@ function claim_header(
                 + Report Found
             </a>
 
+            <a href="<?= $base ?>contact.php">Contact</a>
+
         </nav>
 
         <!-- Staff management navigation -->
@@ -379,6 +381,7 @@ function claim_header(
                     <a href="<?= $base ?>staff/activity-logs.php">
                         Activity Logs
                     </a>
+                    <a href="<?= $base ?>admin/dashboard.php">Admin Dashboard</a>
 
                 <?php endif; ?>
 
