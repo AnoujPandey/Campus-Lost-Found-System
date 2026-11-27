@@ -55,7 +55,7 @@ function app_nav_active(string $page, string $currentPage): string
         </div>
 
         <nav class="app-nav" aria-label="Main navigation">
-            <a href="<?= $base_url ?>listings.php" class="<?= app_nav_active('listings.php', $current_page) ?>">All Items</a>
+            <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
             <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
             <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
             <?php if ($is_logged_in): ?>
