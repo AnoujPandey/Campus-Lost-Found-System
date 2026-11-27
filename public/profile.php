@@ -442,7 +442,6 @@ $profileFields = [
                 <a href="staff/items.php">Returns &amp; Expiry</a>
                 <a href="staff/activity-logs.php">Activity Logs</a>
             <?php elseif ($user['role_name'] === 'admin'): ?>
-                <a href="contact.php">Contact</a>
                 <a href="admin/dashboard.php">Admin Dashboard</a>
                 <a href="admin/users.php">User Management</a>
             <?php endif; ?>
