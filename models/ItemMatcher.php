@@ -1,5 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
+require_once __DIR__ . '/ActivityLog.php';
+require_once __DIR__ . '/../includes/claim-access.php';
+
 class ItemMatcher
 {
     private PDO $db;
@@ -9,7 +14,10 @@ class ItemMatcher
         $this->db = $db;
     }
 
-    // Find possible matches for a lost or found item
+    // =====================================
+    // 1. Find possible matches
+    // =====================================
+
     public function findMatches(
         int $itemId,
         int $limit = 10,
@@ -19,53 +27,55 @@ class ItemMatcher
         $limit = max(1, min($limit, 50));
         $minimumScore = max(0, min($minimumScore, 100));
 
-        // Get the original active item
-        $sql = "SELECT items.*,
-                       categories.category_name,
-                       locations.location_name
-                FROM items
-                JOIN categories
-                    ON items.category_id = categories.category_id
-                JOIN locations
-                    ON items.location_id = locations.location_id
-                WHERE items.item_id = :item_id
-                  AND items.item_status = 'active'";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([':item_id' => $itemId]);
-
-        $item = $stmt->fetch(PDO::FETCH_ASSOC);
+        // Retrieve the original eligible item
+        $item = claim_sql(
+            $this->db,
+            "SELECT items.*,
+                    categories.category_name,
+                    locations.location_name
+             FROM items
+             JOIN categories
+                 ON items.category_id = categories.category_id
+             JOIN locations
+                 ON items.location_id = locations.location_id
+             WHERE items.item_id = ?
+               AND items.item_status = 'active'
+               AND (
+                   items.item_type = 'lost'
+                   OR items.created_at > NOW() - INTERVAL 30 DAY
+               )",
+            [$itemId]
+        )->fetch(PDO::FETCH_ASSOC);
 
         if (!$item) {
             return [];
         }
 
-        // Search for the opposite item type
         $oppositeType = $item['item_type'] === 'lost'
             ? 'found'
             : 'lost';
 
-        $sql = "SELECT items.*,
-                       categories.category_name,
-                       locations.location_name
-                FROM items
-                JOIN categories
-                    ON items.category_id = categories.category_id
-                JOIN locations
-                    ON items.location_id = locations.location_id
-                WHERE items.item_type = :item_type
-                  AND items.item_status = 'active'
-                  AND items.item_id != :item_id";
+        // Retrieve eligible opposite-type reports
+        $candidates = claim_sql(
+            $this->db,
+            "SELECT items.*,
+                    categories.category_name,
+                    locations.location_name
+             FROM items
+             JOIN categories
+                 ON items.category_id = categories.category_id
+             JOIN locations
+                 ON items.location_id = locations.location_id
+             WHERE items.item_type = ?
+               AND items.item_status = 'active'
+               AND items.item_id <> ?
+               AND (
+                   items.item_type = 'lost'
+                   OR items.created_at > NOW() - INTERVAL 30 DAY
+               )",
+            [$oppositeType, $itemId]
+        )->fetchAll(PDO::FETCH_ASSOC);
 
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':item_type' => $oppositeType,
-            ':item_id' => $itemId
-        ]);
-
-        $candidates = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        // Calculate matching scores
         $matches = [];
 
         foreach ($candidates as $candidate) {
@@ -73,51 +83,49 @@ class ItemMatcher
             $score = 0;
             $reasons = [];
 
-            // Same category: 30 points
+            // Category: maximum 30 points
             if ($item['category_id'] == $candidate['category_id']) {
+
                 $score += 30;
                 $reasons[] = 'Same category';
             }
 
-            // Same location: 25 points
+            // Location: maximum 25 points
             if ($item['location_id'] == $candidate['location_id']) {
+
                 $score += 25;
                 $reasons[] = 'Same location';
             }
 
-            // Similar item name: 25 points
+            // Item name: maximum 25 points
             $nameSimilarity = $this->calculateSimilarity(
                 $item['item_name'],
                 $candidate['item_name']
             );
 
-            $nameScore = (int) round(
+            $score += (int) round(
                 ($nameSimilarity / 100) * 25
             );
-
-            $score += $nameScore;
 
             if ($nameSimilarity >= 50) {
                 $reasons[] = 'Similar item name';
             }
 
-            // Similar description: 10 points
+            // Description: maximum 10 points
             $descriptionSimilarity = $this->calculateSimilarity(
                 $item['description'] ?? '',
                 $candidate['description'] ?? ''
             );
 
-            $descriptionScore = (int) round(
+            $score += (int) round(
                 ($descriptionSimilarity / 100) * 10
             );
-
-            $score += $descriptionScore;
 
             if ($descriptionSimilarity >= 50) {
                 $reasons[] = 'Similar description';
             }
 
-            // Close reported dates: 10 points
+            // Date proximity: maximum 10 points
             $dateScore = $this->calculateDateScore(
                 $item['date_lost_found'],
                 $candidate['date_lost_found']
@@ -129,8 +137,9 @@ class ItemMatcher
                 $reasons[] = 'Dates are close';
             }
 
-            // Keep matches above the minimum score
+            // Save qualifying suggestions
             if ($score >= $minimumScore) {
+
                 $candidate['match_score'] = $score;
                 $candidate['match_reasons'] = $reasons;
 
@@ -138,15 +147,26 @@ class ItemMatcher
             }
         }
 
-        // Sort by highest matching score
-        usort($matches, function ($a, $b) {
-            return $b['match_score'] <=> $a['match_score'];
-        });
+        // Sort by highest score, then lowest item ID.
+        if (!empty($matches)) {
+
+            $scores = array_column($matches, 'match_score');
+            $ids = array_column($matches, 'item_id');
+
+            array_multisort(
+                $scores, SORT_DESC, SORT_NUMERIC,
+                $ids, SORT_ASC, SORT_NUMERIC,
+                $matches
+            );
+        }
 
         return array_slice($matches, 0, $limit);
     }
 
-    // Calculate text similarity as a percentage
+    // =====================================
+    // 2. Calculate text similarity
+    // =====================================
+
     private function calculateSimilarity(
         string $text1,
         string $text2
@@ -163,7 +183,6 @@ class ItemMatcher
             return 100;
         }
 
-        // Limit text length for comparison
         $text1 = mb_substr($text1, 0, 300, 'UTF-8');
         $text2 = mb_substr($text2, 0, 300, 'UTF-8');
 
@@ -172,17 +191,29 @@ class ItemMatcher
         return $percentage;
     }
 
-    // Normalize text before comparing
+    // =====================================
+    // 3. Normalize text
+    // =====================================
+
     private function normalizeText(string $text): string
     {
         $text = mb_strtolower(trim($text), 'UTF-8');
 
-        $text = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $text);
+        $text = preg_replace(
+            '/[^\p{L}\p{N}\s]/u',
+            ' ',
+            $text
+        ) ?? '';
 
-        return preg_replace('/\s+/', ' ', $text) ?? '';
+        return trim(
+            preg_replace('/\s+/', ' ', $text) ?? ''
+        );
     }
 
-    // Calculate date similarity (maximum 10 points)
+    // =====================================
+    // 4. Calculate date score
+    // =====================================
+
     private function calculateDateScore(
         string $date1,
         string $date2
@@ -191,26 +222,245 @@ class ItemMatcher
         $firstDate = new DateTimeImmutable($date1);
         $secondDate = new DateTimeImmutable($date2);
 
-        $daysDifference = (int) $firstDate
+        $days = (int) $firstDate
             ->diff($secondDate)
             ->days;
 
-        if ($daysDifference <= 1) {
-            return 10;
+        return match (true) {
+
+            $days <= 1  => 10,
+            $days <= 3  => 8,
+            $days <= 7  => 5,
+            $days <= 14 => 2,
+
+            default => 0
+        };
+    }
+
+    // =====================================
+    // 5. Confirm a match
+    // =====================================
+
+    public function confirmMatch(
+        int $lostId,
+        int $foundId,
+        int $staffId
+    ): int {
+
+        // Only authorized staff can confirm matches
+        claim_actor($this->db, $staffId, true);
+
+        if (
+            $lostId < 1 ||
+            $foundId < 1 ||
+            $lostId === $foundId
+        ) {
+            throw new InvalidArgumentException(
+                'Select two different valid reports.'
+            );
         }
 
-        if ($daysDifference <= 3) {
-            return 8;
+        $this->db->beginTransaction();
+
+        try {
+
+            // Lock both reports
+            $rows = claim_sql(
+                $this->db,
+                "SELECT item_id,
+                        item_type,
+                        item_status,
+                        created_at <= NOW() - INTERVAL 30 DAY AS due
+                 FROM items
+                 WHERE item_id IN (?, ?)
+                 ORDER BY item_id
+                 FOR UPDATE",
+                [$lostId, $foundId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            $items = array_column(
+                $rows,
+                null,
+                'item_id'
+            );
+
+            // Validate the selected pair
+            if (
+                !isset($items[$lostId], $items[$foundId]) ||
+                $items[$lostId]['item_type'] !== 'lost' ||
+                $items[$foundId]['item_type'] !== 'found' ||
+                $items[$lostId]['item_status'] !== 'active' ||
+                $items[$foundId]['item_status'] !== 'active' ||
+                (int) $items[$foundId]['due']
+            ) {
+                throw new DomainException(
+                    'Both reports must be eligible active lost and found items.'
+                );
+            }
+
+            // Prevent multiple confirmed pairs
+            $existing = claim_sql(
+                $this->db,
+                "SELECT match_id
+                 FROM matches
+                 WHERE lost_item_id = ?
+                    OR found_item_id = ?
+                 FOR UPDATE",
+                [$lostId, $foundId]
+            )->fetch();
+
+            if ($existing) {
+                throw new DomainException(
+                    'A confirmed match already exists. Remove the previous match first.'
+                );
+            }
+
+            // Save confirmed match
+            claim_sql(
+                $this->db,
+                "INSERT INTO matches
+                 (lost_item_id, found_item_id, matched_by)
+                 VALUES (?, ?, ?)",
+                [$lostId, $foundId, $staffId]
+            );
+
+            $matchId = (int) $this->db->lastInsertId();
+
+            // Record activity
+            $log = new ActivityLog($this->db);
+
+            $log->create([
+                'user_id' => $staffId,
+                'item_id' => $foundId,
+                'action' => 'Match #' . $matchId .
+                    ' confirmed with lost item #' . $lostId
+            ]);
+
+            $this->db->commit();
+
+            return $matchId;
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
+    }
+
+    // =====================================
+    // 6. Retrieve confirmed matches
+    // =====================================
+
+    public function getConfirmedForItem(int $itemId): array
+    {
+        return claim_sql(
+            $this->db,
+            "SELECT matches.*,
+                    lost.item_name AS lost_name,
+                    found.item_name AS found_name,
+                    lost.item_status AS lost_status,
+                    found.item_status AS found_status
+             FROM matches
+             JOIN items lost
+                 ON lost.item_id = matches.lost_item_id
+             JOIN items found
+                 ON found.item_id = matches.found_item_id
+             WHERE matches.lost_item_id = ?
+                OR matches.found_item_id = ?
+             ORDER BY matches.match_id DESC",
+            [$itemId, $itemId]
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // =====================================
+    // 7. Remove an incorrect match
+    // =====================================
+
+    public function removeMatch(
+        int $matchId,
+        int $staffId
+    ): void {
+
+        claim_actor($this->db, $staffId, true);
+
+        // Retrieve the selected match
+        $match = claim_sql(
+            $this->db,
+            "SELECT *
+             FROM matches
+             WHERE match_id = ?",
+            [$matchId]
+        )->fetch(PDO::FETCH_ASSOC);
+
+        if (!$match) {
+            throw new DomainException('Match not found.');
         }
 
-        if ($daysDifference <= 7) {
-            return 5;
-        }
+        $this->db->beginTransaction();
 
-        if ($daysDifference <= 14) {
-            return 2;
-        }
+        try {
 
-        return 0;
+            // Lock both related items
+            $statuses = claim_sql(
+                $this->db,
+                "SELECT item_status
+                 FROM items
+                 WHERE item_id IN (?, ?)
+                 ORDER BY item_id
+                 FOR UPDATE",
+                [
+                    $match['lost_item_id'],
+                    $match['found_item_id']
+                ]
+            )->fetchAll(PDO::FETCH_COLUMN);
+
+            // Protect approved and completed handovers
+            if (
+                in_array('claimed', $statuses, true) ||
+                in_array('returned', $statuses, true)
+            ) {
+                throw new DomainException(
+                    'A match involved in an approved or completed handover cannot be removed.'
+                );
+            }
+
+            // Delete confirmed match
+            $statement = claim_sql(
+                $this->db,
+                "DELETE FROM matches
+                 WHERE match_id = ?",
+                [$matchId]
+            );
+
+            if ($statement->rowCount() !== 1) {
+                throw new DomainException(
+                    'Match no longer exists.'
+                );
+            }
+
+            // Record removal
+            $log = new ActivityLog($this->db);
+
+            $log->create([
+                'user_id' => $staffId,
+                'item_id' => (int) $match['found_item_id'],
+                'action' => 'Match #' . $matchId .
+                    ' removed from lost item #' .
+                    $match['lost_item_id']
+            ]);
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 }

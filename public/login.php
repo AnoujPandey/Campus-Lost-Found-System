@@ -1,5 +1,11 @@
 <?php
+
+declare(strict_types=1);
+
+// =========================================
+// Campus Lost & Found System
 // User Login
+// =========================================
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -14,13 +20,19 @@ if (is_logged_in()) {
     exit;
 }
 
-// Form variables
+// Initialize form variables
 $email = '';
 $errors = [];
+
+// Check registration success
 $registered = ($_GET['registered'] ?? '') === '1';
 $logged_out = ($_GET['logged_out'] ?? '') === '1';
 
-// Process login form
+
+// =========================================
+// Process Login Form
+// =========================================
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 1. Verify CSRF token
@@ -38,12 +50,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Invalid form data.');
     }
 
-    // 3. Retrieve form data
+    // 3. Retrieve submitted values
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
     // 4. Validate email
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (
+        !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+        strlen($email) > 150
+    ) {
         $errors['email'] = 'Please enter a valid email address.';
     }
 
@@ -52,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['password'] = 'Please enter your password.';
     }
 
-    // 6. Check user credentials
+    // 6. Authenticate user
     if (empty($errors)) {
 
         try {
@@ -71,6 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } catch (PDOException $e) {
 
+            // Log technical error privately
             error_log($e->getMessage());
             $errors['general'] = 'Login failed. Please try again.';
         }
