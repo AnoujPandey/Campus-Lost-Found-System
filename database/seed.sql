@@ -58,8 +58,7 @@ VALUES
         'Indoor court and outdoor track'
     );
 
-COMMIT;
---4. Sample contact messages(Topendra)
+-- 4. Sample contact messages(Topendra)
 INSERT INTO contact_messages (
     sender_name,
     sender_email,
