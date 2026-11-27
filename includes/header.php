@@ -7,7 +7,9 @@ require_once __DIR__ . '/csrf.php';
 
 $base_url = '/Campus-Lost-Found-System/public/';
 $is_logged_in = isset($_SESSION['user_id']);
-$role = $_SESSION['role_name'] ?? ($_SESSION['role'] ?? '');
+$role = (isset($actor['role_name']) && is_string($actor['role_name']))
+    ? $actor['role_name']
+    : ($_SESSION['role_name'] ?? ($_SESSION['role'] ?? ''));
 $is_staff = in_array($role, ['admin', 'staff'], true);
 $is_student = $is_logged_in && !$is_staff;
 $current_page = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
@@ -54,29 +56,34 @@ function app_nav_active(string $page, string $currentPage): string
             </div>
         </div>
 
-        <nav class="app-nav" aria-label="Main navigation">
-            <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
-            <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
-            <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
-            <?php if ($is_logged_in): ?>
-                <a href="<?= $base_url ?>my-claims.php" class="<?= app_nav_active('my-claims.php', $current_page) ?>">My Claims</a>
-                <a href="<?= $base_url ?>report-lost.php" class="<?= app_nav_active('report-lost.php', $current_page) ?>">+ Report Lost</a>
-            <?php endif; ?>
-            <a href="<?= $base_url ?>report-found.php" class="<?= app_nav_active('report-found.php', $current_page) ?>">+ Report Found</a>
-            <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
-        </nav>
-
-        <?php if ($role === 'staff'): ?>
-            <nav class="app-nav" aria-label="Staff management navigation">
-                <a href="<?= $base_url ?>staff/claims.php">Staff Claims</a>
-                <a href="<?= $base_url ?>staff/items.php">Returns &amp; Expiry</a>
-                <a href="<?= $base_url ?>staff/activity-logs.php">Activity Logs</a>
-            </nav>
-        <?php elseif ($role === 'admin'): ?>
+        <?php if ($role === 'admin'): ?>
             <nav class="app-nav" aria-label="Administration navigation">
+                <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
+                <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
+                <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
+                <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
                 <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
                 <a href="<?= $base_url ?>admin/users.php" class="<?= app_nav_active('users.php', $current_page) ?>">User Management</a>
             </nav>
+        <?php else: ?>
+            <nav class="app-nav" aria-label="Main navigation">
+                <a href="<?= $base_url ?>listings.php" class="<?= $current_page === 'listings.php' && empty($_GET['type']) ? 'active' : '' ?>">All Items</a>
+                <a href="<?= $base_url ?>listings.php?type=lost" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'lost' ? 'active' : '' ?>">Lost Items</a>
+                <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
+                <?php if ($is_logged_in): ?>
+                    <a href="<?= $base_url ?>my-claims.php" class="<?= app_nav_active('my-claims.php', $current_page) ?>">My Claims</a>
+                    <a href="<?= $base_url ?>report-lost.php" class="<?= app_nav_active('report-lost.php', $current_page) ?>">+ Report Lost</a>
+                <?php endif; ?>
+                <a href="<?= $base_url ?>report-found.php" class="<?= app_nav_active('report-found.php', $current_page) ?>">+ Report Found</a>
+                <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
+            </nav>
+            <?php if ($role === 'staff'): ?>
+                <nav class="app-nav" aria-label="Staff management navigation">
+                    <a href="<?= $base_url ?>staff/claims.php">Staff Claims</a>
+                    <a href="<?= $base_url ?>staff/items.php">Returns &amp; Expiry</a>
+                    <a href="<?= $base_url ?>staff/activity-logs.php">Activity Logs</a>
+                </nav>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </header>
