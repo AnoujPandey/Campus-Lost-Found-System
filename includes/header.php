@@ -1,17 +1,14 @@
 <?php
-// Start a session only if one is not already active (prevents "session already started" warnings)
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Absolute path from htdocs to /public so links work from both /public/ AND /public/admin/
-$base_url = '/campus-lost-found/public';
+// This project is served from /Campus-Lost-Found-System/public under the standard XAMPP htdocs setup.
+$base_url = '/Campus-Lost-Found-System/public';
 
-// Check if a user is logged in 
 $is_logged_in = isset($_SESSION['user_id']);
-
-$role     = $_SESSION['role_name'] ?? ($_SESSION['role'] ?? '');
-$is_admin = in_array($role, ['admin', 'staff'], true);
+$role = $_SESSION['role'] ?? ($_SESSION['role_name'] ?? '');
+$is_staff = in_array($role, ['admin', 'staff'], true);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -30,13 +27,8 @@ $is_admin = in_array($role, ['admin', 'staff'], true);
         h1, h2, h3 { margin-top: 0; color: #0f172a; }
         .form-group { margin-bottom: 15px; }
         label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
-        input[type="text"], input[type="email"], input[type="password"], select, textarea {
-            width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px;
-        }
-        button, .btn {
-            display: inline-block; background: #0284c7; color: #fff; border: none; padding: 9px 16px;
-            border-radius: 5px; cursor: pointer; text-decoration: none; font-size: 14px;
-        }
+        input[type="text"], input[type="email"], input[type="password"], select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px; }
+        button, .btn { display: inline-block; background: #0284c7; color: #fff; border: none; padding: 9px 16px; border-radius: 5px; cursor: pointer; text-decoration: none; font-size: 14px; }
         button:hover, .btn:hover { background: #0369a1; }
         .btn-sm { padding: 5px 10px; font-size: 12px; }
         .btn-success { background: #16a34a; }
@@ -50,19 +42,18 @@ $is_admin = in_array($role, ['admin', 'staff'], true);
 </head>
 <body>
 <header>
-    <a class="brand" href="<?= $base_url ?>/items.php">Campus Lost &amp; Found</a>
+    <a class="brand" href="<?= $base_url ?>/listings.php">Campus Lost &amp; Found</a>
     <nav>
-        <!-- Links visible to everyone -->
-        <a href="<?= $base_url ?>/items.php">Browse Items</a>
-        <a href="<?= $base_url ?>/report.php">Report Item</a>
+        <a href="<?= $base_url ?>/listings.php">Browse Items</a>
+        <a href="<?= $base_url ?>/report-lost.php">Report Lost</a>
+        <a href="<?= $base_url ?>/report-found.php">Report Found</a>
         <a href="<?= $base_url ?>/contact.php">Contact</a>
-
-        <!-- Links shown only when logged in vs. logged out -->
         <?php if ($is_logged_in): ?>
             <a href="<?= $base_url ?>/my-claims.php">My Claims</a>
             <a href="<?= $base_url ?>/profile.php">Profile</a>
-            <?php if ($is_admin): ?>
-                <a href="<?= $base_url ?>/admin/dashboard.php" style="color: #38bdf8; font-weight: bold;">Admin Dashboard</a>
+            <?php if ($is_staff): ?>
+                <a href="<?= $base_url ?>/staff/claims.php">Staff Claims</a>
+                <a href="<?= $base_url ?>/admin/dashboard.php">Administration</a>
             <?php endif; ?>
             <a href="<?= $base_url ?>/logout.php">Logout</a>
         <?php else: ?>
