@@ -313,11 +313,11 @@ function claim_header(
                 <a href="<?= $base ?>staff/claims.php" class="<?= $currentPage === 'claims.php' ? 'active' : '' ?>">Staff Claims</a>
                 <a href="<?= $base ?>staff/items.php" class="<?= $currentPage === 'items.php' ? 'active' : '' ?>">Returns &amp; Expiry</a>
                 <a href="<?= $base ?>staff/activity-logs.php" class="<?= $currentPage === 'activity-logs.php' ? 'active' : '' ?>">Activity Logs</a>
-            <?php elseif ($viewer): ?>
+            <?php elseif ($navRole === 'user'): ?>
                 <a href="<?= $base ?>my-claims.php" class="<?= $currentPage === 'my-claims.php' ? 'active' : '' ?>">My Claims</a>
                 <a href="<?= $base ?>report-lost.php" class="<?= $currentPage === 'report-lost.php' ? 'active' : '' ?>">+ Report Lost</a>
                 <a href="<?= $base ?>report-found.php" class="<?= $currentPage === 'report-found.php' ? 'active' : '' ?>">+ Report Found</a>
-            <?php else: ?>
+            <?php elseif (!$viewer): ?>
                 <a href="<?= $base ?>report-found.php" class="<?= $currentPage === 'report-found.php' ? 'active' : '' ?>">+ Report Found</a>
             <?php endif; ?>
         </nav>
