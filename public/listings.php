@@ -214,6 +214,7 @@ $message = claim_take_flash();
             <?php else: ?>
                 <a href="report-lost.php">+ Report Lost</a>
                 <a href="report-found.php">+ Report Found</a>
+                <a href="contact.php">Contact</a>
             <?php endif; ?>
         </nav>
     </div>
