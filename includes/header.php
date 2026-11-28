@@ -68,6 +68,12 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
                 <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
                 <a href="<?= $base_url ?>admin/users.php" class="<?= app_nav_active('users.php', $current_page) ?>">User Management</a>
+                <a href="<?= $base_url ?>admin/messages.php" class="<?= app_nav_active('messages.php', $current_page) ?>">Contact Messages</a>
+                <a href="<?= $base_url ?>staff/dashboard.php">Staff Operations</a>
+                <a href="<?= $base_url ?>staff/reports.php">Report Verification</a>
+                <a href="<?= $base_url ?>staff/claims.php">Claims</a>
+                <a href="<?= $base_url ?>staff/items.php">Handover</a>
+                <a href="<?= $base_url ?>staff/activity-logs.php">Activity Logs</a>
             </nav>
         <?php elseif ($is_staff): ?>
             <nav class="app-nav" aria-label="Staff navigation">
