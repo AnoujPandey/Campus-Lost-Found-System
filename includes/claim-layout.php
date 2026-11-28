@@ -308,6 +308,8 @@ function claim_header(
             <?php if ($navRole === 'admin'): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Admin Dashboard</a>
                 <a href="<?= $base ?>admin/users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>">User Management</a>
+                <a href="<?= $base ?>admin/messages.php" class="<?= $currentPage === 'messages.php' ? 'active' : '' ?>">Contact Messages</a>
+                <a href="<?= $base ?>staff/dashboard.php">Staff Operations</a>
             <?php elseif ($navRole === 'staff'): ?>
                 <a href="<?= $base ?>staff/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Staff Dashboard</a>
                 <a href="<?= $base ?>staff/intake.php" class="<?= $currentPage === 'intake.php' ? 'active' : '' ?>">Physical Intake</a>
