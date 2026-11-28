@@ -67,7 +67,10 @@ final class AccountAdmin
 
     public function updateStudentId(int $userId, string $studentId): void
     {
-        $this->editableAccount($userId);
+        $account = $this->editableAccount($userId);
+        if ($account['role_name'] !== 'user') {
+            throw new DomainException('Student IDs can only be edited for student accounts.');
+        }
         if ($studentId === '' || strlen($studentId) > 30) {
             throw new InvalidArgumentException('Student ID must contain 1 to 30 characters.');
         }
