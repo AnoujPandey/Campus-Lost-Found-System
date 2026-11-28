@@ -102,6 +102,10 @@ CREATE TABLE IF NOT EXISTS items (
     date_lost_found DATE NOT NULL,
     image_path VARCHAR(255),
 
+    verification_status ENUM('pending', 'verified', 'rejected') NOT NULL DEFAULT 'pending',
+    verified_by INT NULL,
+    verified_at DATETIME NULL,
+
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -112,6 +116,7 @@ CREATE TABLE IF NOT EXISTS items (
     INDEX idx_item_category (category_id),
     INDEX idx_item_location (location_id),
     INDEX idx_item_date (date_lost_found),
+    INDEX idx_item_verification (verification_status),
 
     CONSTRAINT fk_items_categories
         FOREIGN KEY (category_id)
@@ -123,7 +128,12 @@ CREATE TABLE IF NOT EXISTS items (
 
     CONSTRAINT fk_items_locations
         FOREIGN KEY (location_id)
-        REFERENCES locations(location_id)
+        REFERENCES locations(location_id),
+
+    CONSTRAINT fk_items_verified_by
+        FOREIGN KEY (verified_by)
+        REFERENCES users(user_id)
+        ON DELETE SET NULL
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
