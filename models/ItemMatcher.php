@@ -40,6 +40,7 @@ class ItemMatcher
                  ON items.location_id = locations.location_id
              WHERE items.item_id = ?
                AND items.item_status = 'active'
+               AND (items.item_type = 'lost' OR items.verification_status = 'verified')
                AND (
                    items.item_type = 'lost'
                    OR items.created_at > NOW() - INTERVAL 30 DAY
