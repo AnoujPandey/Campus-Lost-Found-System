@@ -395,10 +395,15 @@ duplicating its records under normal sequential use.
 
 ### Administrator
 
-The administrator role is recognized by staff authorization.
+- Access the administrator dashboard and system statistics.
+- Search accounts by name, email or student ID.
+- Filter accounts by role.
+- Change student/staff roles and update student IDs.
+- Deactivate or restore student/staff accounts without deleting their recovery history.
+- Manage incoming contact messages.
+- Administrator accounts are protected from role and status changes in the account-management screen.
 
-Additional administration and contact management features
-are part of the separate administration module.
+Staff authorization also permits administrators to use staff operational tools.
 
 ---
 
@@ -648,6 +653,10 @@ to prevent direct file access.
 | public/claim-item.php | Submit ownership claim |
 | public/my-claims.php | Personal claim management |
 | public/item-matches.php | View and manage matches |
+| public/admin/dashboard.php | Administrator statistics and contact inbox |
+| public/admin/users.php | Account search and management |
+| public/staff/dashboard.php | Staff operations overview |
+| public/staff/reports.php | Lost/found report review |
 | public/staff/claims.php | Staff claim review |
 | public/staff/items.php | Returns and expiry |
 | public/staff/activity-logs.php | Activity history |
@@ -854,10 +863,7 @@ A second demonstration can show:
 ## 19. Known Limitations and Future Improvements
 
 - The system is intended for local academic demonstration.
-- Complete administration and contact workflows are
-  separate development responsibilities.
-- The optional seed currently provides eight demonstration
-  reports rather than the planned larger dataset.
+- The demo seed provides eight sample reports; additional varied scenarios may be added for broader testing.
 - Matching suggestions require human verification.
 - Expiration requires manual staff approval.
 - A donation management workflow is not implemented.
