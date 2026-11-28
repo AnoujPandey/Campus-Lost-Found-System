@@ -1,11 +1,19 @@
 <?php
+declare(strict_types=1);
+
+// Secure Logout
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verify_csrf_token($_POST['csrf_token'] ?? null)) {
-    http_response_code(400);
-    exit('Invalid request.');
-}
+// Start secure session
+start_auth_session();
+
+//Verify POST request and CSRF token
+require_csrf();
+
+//Destroy authentication session
 logout_user();
+
+// Redirect to login page
 header('Location: login.php?logged_out=1');
 exit;
