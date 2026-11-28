@@ -9,9 +9,9 @@ $actor = claim_require($pdo, true, '../login.php');
 $counts = [
     'pending_claims' => (int) $pdo->query("SELECT COUNT(*) FROM claims WHERE claim_status = 'pending'")->fetchColumn(),
     'pending_verification' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND verification_status = 'pending'")->fetchColumn(),
-    'active_found' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active'")->fetchColumn(),
+    'active_found' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active' AND verification_status = 'verified'")->fetchColumn(),
     'handover' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'claimed'")->fetchColumn(),
-    'overdue' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active' AND created_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn()
+    'overdue' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active' AND verification_status = 'verified' AND created_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn()
 ];
 
 claim_header('Staff dashboard', '../');
