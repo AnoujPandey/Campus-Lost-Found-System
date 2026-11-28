@@ -48,6 +48,8 @@ function portal_nav_links(string $role): array
 
         default:
             return $links + [
+                'Report Lost' => 'report-lost.php',
+                'Report Found' => 'report-found.php',
                 'Contact' => 'contact.php',
                 'Log in' => 'login.php',
                 'Register' => 'register.php',
