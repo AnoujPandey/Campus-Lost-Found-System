@@ -24,6 +24,15 @@ if (is_logged_in()) {
 $email = '';
 $errors = [];
 
+// Basic per-session login throttling: 5 failed attempts, then a 15-minute pause.
+$loginThrottleKey = 'login_throttle';
+if (!isset($_SESSION[$loginThrottleKey]) || !is_array($_SESSION[$loginThrottleKey])) {
+    $_SESSION[$loginThrottleKey] = ['attempts' => 0, 'locked_until' => 0];
+}
+if ((int) $_SESSION[$loginThrottleKey]['locked_until'] <= time()) {
+    $_SESSION[$loginThrottleKey] = ['attempts' => 0, 'locked_until' => 0];
+}
+
 // Check registration success
 $registered = ($_GET['registered'] ?? '') === '1';
 
@@ -66,31 +75,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['password'] = 'Please enter your password.';
     }
 
-    // 6. Authenticate user
+    // 6. Enforce the temporary login lock before checking credentials.
+    if ((int) $_SESSION[$loginThrottleKey]['locked_until'] > time()) {
+        $remaining = (int) $_SESSION[$loginThrottleKey]['locked_until'] - time();
+        $errors['general'] = 'Too many failed attempts. Try again in ' .
+            max(1, (int) ceil($remaining / 60)) . ' minute(s).';
+    }
+
+    // 7. Authenticate user
     if (empty($errors)) {
-
         try {
-
             if (login_user($pdo, $email, $password)) {
-
-                // Login successful
+                unset($_SESSION[$loginThrottleKey]);
                 header('Location: listings.php');
                 exit;
-
-            } else {
-
-                // Invalid credentials
-                $errors['general'] = 'Invalid email or password.';
             }
 
+            $_SESSION[$loginThrottleKey]['attempts'] =
+                (int) $_SESSION[$loginThrottleKey]['attempts'] + 1;
+
+            if ($_SESSION[$loginThrottleKey]['attempts'] >= 5) {
+                $_SESSION[$loginThrottleKey]['locked_until'] = time() + (15 * 60);
+                $errors['general'] = 'Too many failed attempts. Try again in 15 minutes.';
+            } else {
+                $errors['general'] = 'Invalid email or password.';
+            }
         } catch (PDOException $e) {
-
-            // Log technical error privately
             error_log($e->getMessage());
-
-            // Display user-friendly error
-            $errors['general'] =
-                'Login failed. Please try again.';
+            $errors['general'] = 'Login failed. Please try again.';
         }
     }
 }
