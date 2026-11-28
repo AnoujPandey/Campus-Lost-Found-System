@@ -3,6 +3,7 @@
 $isFound = $itemType === 'found';
 $typeLabel = $isFound ? 'Found' : 'Lost';
 $viewer = current_user();
+$reportRole = (string) ($reportActor['role_name'] ?? '');
 
 function report_e($value): string
 {
@@ -255,37 +256,24 @@ function report_old(string $field): string
         </div>
 
         <nav class="app-nav" aria-label="Main navigation">
-
             <a href="listings.php">All Items</a>
-
             <a href="listings.php?type=lost">Lost Items</a>
-
             <a href="listings.php?type=found">Found Items</a>
-
-            <?php if ($reportActor['role_name'] === 'user'): ?>
-<a href="my-claims.php">My Claims</a>
-<?php endif; ?>
-
-            <?php if ($reportActor['role_name'] === 'user'): ?>
-<a href="report-lost.php"
-               class="<?= !$isFound ? 'active' : '' ?>">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="report-found.php"
-               class="<?= $isFound ? 'active' : '' ?>">
-                + Report Found
-            </a>
-
+            <?php if ($reportRole === 'user'): ?>
+                <a href="my-claims.php">My Claims</a>
+                <a href="report-lost.php" class="<?= !$isFound ? 'active' : '' ?>">+ Report Lost</a>
+                <a href="report-found.php" class="<?= $isFound ? 'active' : '' ?>">+ Report Found</a>
+                <a href="contact.php">Contact</a>
+            <?php elseif ($reportRole === 'staff'): ?>
+                <a href="contact.php">Contact</a>
+                <a href="staff/claims.php">Staff Claims</a>
+                <a href="staff/items.php">Returns &amp; Expiry</a>
+                <a href="staff/activity-logs.php">Activity Logs</a>
+            <?php elseif ($reportRole === 'admin'): ?>
+                <a href="admin/dashboard.php">Admin Dashboard</a>
+                <a href="admin/users.php">User Management</a>
+            <?php endif; ?>
         </nav>
-<?php if (in_array($reportActor['role_name'], ['staff', 'admin'], true)): ?>
-    <nav class="app-nav" aria-label="Staff management">
-        <a href="staff/claims.php">Staff Claims</a>
-        <a href="staff/items.php">Returns &amp; Expiry</a>
-        <a href="staff/activity-logs.php">Activity Logs</a>
-    </nav>
-<?php endif; ?>
 
 
     </div>

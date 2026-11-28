@@ -5,6 +5,9 @@
 /uploads/*
 !/uploads/.gitkeep
 !/uploads/.htaccess
+!/uploads/items/
+/uploads/items/*
+!/uploads/items/.gitkeep
 
 # Environment files
 .env

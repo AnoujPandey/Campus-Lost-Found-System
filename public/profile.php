@@ -428,50 +428,25 @@ $profileFields = [
         </div>
 
         <nav class="app-nav" aria-label="Main navigation">
-
-            <a href="listings.php">
-                All Items
-            </a>
-
-            <a href="listings.php?type=lost">
-                Lost Items
-            </a>
-
-            <a href="listings.php?type=found">
-                Found Items
-            </a>
-
+            <a href="listings.php">All Items</a>
+            <a href="listings.php?type=lost">Lost Items</a>
+            <a href="listings.php?type=found">Found Items</a>
             <?php if ($user['role_name'] === 'user'): ?>
-<a href="my-claims.php">
-                My Claims
-            </a>
-<?php endif; ?>
-
-            <a href="profile.php"
-               class="active"
-               aria-current="page">
-                My Profile
-            </a>
-
-            <?php if ($user['role_name'] === 'user'): ?>
-<a href="report-lost.php">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="report-found.php"
-               class="app-nav-primary">
-                + Report Found
-            </a>
-
+                <a href="my-claims.php">My Claims</a>
+                <a href="report-lost.php">+ Report Lost</a>
+                <a href="report-found.php">+ Report Found</a>
+                <a href="contact.php">Contact</a>
+            <?php elseif ($user['role_name'] === 'staff'): ?>
+                <a href="contact.php">Contact</a>
+                <a href="staff/claims.php">Staff Claims</a>
+                <a href="staff/items.php">Returns &amp; Expiry</a>
+                <a href="staff/activity-logs.php">Activity Logs</a>
+            <?php elseif ($user['role_name'] === 'admin'): ?>
+                <a href="admin/dashboard.php">Admin Dashboard</a>
+                <a href="admin/users.php">User Management</a>
+            <?php endif; ?>
+            <a href="profile.php" class="active" aria-current="page">My Profile</a>
         </nav>
-<?php if (in_array($user['role_name'], ['staff', 'admin'], true)): ?>
-    <nav class="app-nav" aria-label="Staff management">
-        <a href="staff/claims.php">Staff Claims</a>
-        <a href="staff/items.php">Returns &amp; Expiry</a>
-        <a href="staff/activity-logs.php">Activity Logs</a>
-    </nav>
-<?php endif; ?>
 
 
     </div>

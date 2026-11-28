@@ -1,6 +1,8 @@
 </main>
-<footer style="background: #1e293b; color: #94a3b8; text-align: center; padding: 16px; font-size: 13px;">
-    &copy; <?= date('Y') ?> Campus Lost &amp; Found System. Need help? <a href="/campus-lost-found/public/contact.php" style="color: #38bdf8;">Contact Administration</a>.
+<footer class="app-footer">
+    &copy; <?= date('Y') ?> Campus Lost &amp; Found
+    &middot; Dong-Eui University
+    &middot; <a href="<?= htmlspecialchars(($base_url ?? '') . 'contact.php', ENT_QUOTES, 'UTF-8') ?>">Contact Administration</a>
 </footer>
 </body>
 </html>

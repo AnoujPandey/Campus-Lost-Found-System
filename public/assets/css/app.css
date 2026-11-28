@@ -152,6 +152,20 @@
     color: white;
 }
 
+/* Prevent the global nav:focus style from leaving a clicked tab highlighted
+   after browser Back. Only the current filter stays visibly active. */
+.app-page .app-nav a:focus:not(.active) {
+    background: transparent;
+    color: var(--app-muted);
+    box-shadow: none;
+    transform: none;
+}
+
+.app-page .app-nav a:focus-visible {
+    outline: 2px solid var(--app-blue);
+    outline-offset: 2px;
+}
+
 /* 5. Section headings */
 
 .app-section-heading {
