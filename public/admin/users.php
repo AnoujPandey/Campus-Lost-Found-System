@@ -96,8 +96,10 @@ require_once __DIR__ . '/../../includes/header.php';
 <?php else: ?>
 <form method="post" class="user-admin-actions">
 <?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int) $user['user_id'] ?>">
+<?php if ($user['role_name'] === 'user'): ?>
 <input name="student_id" maxlength="30" value="<?= claim_e($user['student_id']) ?>" aria-label="Student ID for <?= claim_e($user['full_name']) ?>">
 <button class="app-btn app-btn-secondary" type="submit" name="action" value="update_student_id">Save ID</button>
+<?php endif; ?>
 <select name="role" aria-label="Role for <?= claim_e($user['full_name']) ?>">
 <option value="user" <?= $user['role_name'] === 'user' ? 'selected' : '' ?>>Student</option>
 <option value="staff" <?= $user['role_name'] === 'staff' ? 'selected' : '' ?>>Staff</option>
