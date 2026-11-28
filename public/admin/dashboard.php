@@ -56,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $totalUsers = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
 $totalItems = (int) $pdo->query('SELECT COUNT(*) FROM items')->fetchColumn();
 $totalClaims = (int) $pdo->query('SELECT COUNT(*) FROM claims')->fetchColumn();
+$totalMatches = (int) $pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn();
 $newMessages = (int) $pdo->query(
     "SELECT COUNT(*) FROM contact_messages WHERE status = 'new'"
 )->fetchColumn();
@@ -145,6 +146,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <div class="admin-summary-card"><span>Registered users</span><strong><?= $totalUsers ?></strong></div>
     <div class="admin-summary-card"><span>Lost &amp; found items</span><strong><?= $totalItems ?></strong></div>
     <div class="admin-summary-card"><span>Claims submitted</span><strong><?= $totalClaims ?></strong></div>
+    <div class="admin-summary-card"><span>Item matches</span><strong><?= $totalMatches ?></strong></div>
     <div class="admin-summary-card"><span>New messages</span><strong><?= $newMessages ?></strong></div>
 </div>
 
