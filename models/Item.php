@@ -140,13 +140,20 @@ class Item
         if (is_string($keyword) && trim($keyword) !== '') {
             $keyword = trim($keyword);
 
+            // Treat SQL LIKE wildcards as literal user input.
+            $escapedKeyword = str_replace(
+                ['\\', '%', '_'],
+                ['\\\\', '\\%', '\\_'],
+                $keyword
+            );
+
             $sql .= " AND (
-                items.item_name LIKE :name_keyword
-                OR items.description LIKE :description_keyword
+                items.item_name LIKE :name_keyword ESCAPE '\\\\'
+                OR items.description LIKE :description_keyword ESCAPE '\\\\'
             )";
 
-            $params[':name_keyword'] = '%' . $keyword . '%';
-            $params[':description_keyword'] = '%' . $keyword . '%';
+            $params[':name_keyword'] = '%' . $escapedKeyword . '%';
+            $params[':description_keyword'] = '%' . $escapedKeyword . '%';
         }
 
         $type = $filters['type'] ?? '';
