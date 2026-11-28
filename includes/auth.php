@@ -254,7 +254,7 @@ function auth_dashboard(string $role): string
 {
     return match ($role) {
         'admin' => 'admin/dashboard.php',
-        'staff' => 'staff/claims.php',
+        'staff' => 'staff/dashboard.php',
         'user'  => 'listings.php',
         default => 'login.php'
     };

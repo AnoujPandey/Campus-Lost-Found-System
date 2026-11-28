@@ -23,6 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $formError = 'Your session token expired. Refresh the page and try again.';
     } elseif (($_POST['consent'] ?? '') !== 'yes') {
         $formError = 'Please confirm the declaration before submitting.';
+    } elseif (!is_string($_POST['item_name'] ?? '') ||
+              !is_string($_POST['description'] ?? '') ||
+              !is_string($_POST['date_lost_found'] ?? '')) {
+        $formError = 'Invalid form data.';
     } else {
         $name = trim($_POST['item_name'] ?? '');
         $description = trim($_POST['description'] ?? '');

@@ -115,19 +115,27 @@ class Claim
     public function create(
         int $itemId,
         int $claimantId,
-        string $proofDescription
+        string $proofDescription,
+        ?int $recordedBy = null
     ): int {
         // Validate multilingual ownership proof.
         $proof = $this->validateProof($proofDescription);
 
-        // Only students may submit claims.
+        // Only students may be claimants; staff may record a visitor's claim.
         claim_student($this->db, $claimantId);
+        if ($recordedBy !== null) {
+            claim_actor($this->db, $recordedBy, true);
+        }
 
         $this->db->beginTransaction();
 
         try {
 
             $item = $this->lockItem($itemId);
+            claim_student($this->db, $claimantId);
+            if ($recordedBy !== null) {
+                claim_actor($this->db, $recordedBy, true);
+            }
 
             // Only active, non-expired found items.
             if (
@@ -180,9 +188,9 @@ class Claim
             $log = new ActivityLog($this->db);
 
             $log->create([
-                'user_id' => $claimantId,
+                'user_id' => $recordedBy ?? $claimantId,
                 'item_id' => $itemId,
-                'action' => 'Claim submitted #' . $claimId,
+                'action' => ($recordedBy === null ? 'Claim submitted #' : 'Walk-in claim recorded #') . $claimId,
                 'new_status' => 'pending'
             ]);
 
@@ -300,7 +308,7 @@ class Claim
         int $claimId,
         int $claimantId
     ): void {
-        claim_actor($this->db, $claimantId);
+        claim_student($this->db, $claimantId);
 
         $original = $this->getById($claimId);
 
@@ -413,8 +421,8 @@ class Claim
                     );
                 }
 
-                // Verify active claimant.
-                claim_actor(
+                // Verify active student claimant.
+                claim_student(
                     $this->db,
                     (int) $claim['claimant_id']
                 );

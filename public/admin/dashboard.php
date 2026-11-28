@@ -25,8 +25,12 @@ $allowedActions = [
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     claim_post();
 
+    try {
     $messageId = claim_id($_POST['message_id'] ?? null);
-    $action = (string) ($_POST['action'] ?? '');
+    $action = $_POST['action'] ?? '';
+    if (!is_string($action)) {
+        throw new InvalidArgumentException('Invalid message action.');
+    }
 
     if ($action === 'delete') {
         $statement = $pdo->prepare(
@@ -50,6 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : 'Message was not found or its status has already changed.';
     } else {
         $feedback = 'Invalid message action.';
+    }
+    } catch (Throwable $e) {
+        $feedback = claim_error($e);
     }
 }
 

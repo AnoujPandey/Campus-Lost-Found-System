@@ -194,6 +194,7 @@ Import the following files in order:
 1. database/schema.sql
 2. database/seed.sql
 3. database/seed-demo-items.sql (optional)
+4. database/seed-demo-admin.sql (optional, local classroom demonstration only)
 
 The demonstration script is intended only for local
 development and classroom testing.
@@ -352,9 +353,7 @@ Existing accounts and passwords are not overwritten.
 
 ### Create an administrator account for local demonstration
 
-For safety, the demo seed does not create a public, predictable administrator
-login. First register a normal account through the application, then promote
-that account using phpMyAdmin or the MySQL command line:
+For a disposable classroom database, optionally import `database/seed-demo-admin.sql` after `seed.sql`. The demo admin ID is `DEMOADMIN001` (email `admin_test@example.com`), password `CampusAdminDemo!2026`. Never deploy this known account publicly. Alternatively, register a normal account through the application, then promote that account using phpMyAdmin or the MySQL command line:
 
 ```sql
 UPDATE users
@@ -375,7 +374,7 @@ Never use these accounts in a production deployment.
 A fresh demonstration database contains:
 
 - 3 roles
-- 3 demonstration users
+- 3 demonstration users (4 if the optional admin seed is imported)
 - 6 categories
 - 6 campus locations
 - 4 lost reports
@@ -942,3 +941,6 @@ Semester: Fall 2026
 Project: Campus Lost & Found System
 
 Developed as a collaborative academic term project.
+## Final integration scope
+
+The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns and expiry screens for the existing recovery workflow.
