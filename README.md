@@ -666,6 +666,9 @@ to prevent direct file access.
 | public/item-matches.php | View and manage matches |
 | public/admin/dashboard.php | Administrator statistics and contact inbox |
 | public/admin/users.php | Account search and management |
+| public/admin/messages.php | Dedicated contact message inbox |
+| public/staff/intake.php | Physical found-item intake |
+| database/migrate-report-verification.sql | Existing database verification migration |
 | public/staff/dashboard.php | Staff operations overview |
 | public/staff/reports.php | Lost/found report review |
 | public/staff/claims.php | Staff claim review |
