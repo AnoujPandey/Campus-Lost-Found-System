@@ -21,24 +21,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Invalid report review action.');
         }
         $next = $action === 'verify' ? 'verified' : 'rejected';
-        $stmt = $pdo->prepare(
-            "UPDATE items
-             SET verification_status = ?, verified_by = ?, verified_at = NOW()
-             WHERE item_id = ? AND item_type = 'found' AND verification_status = 'pending'"
-        );
-        $stmt->execute([$next, (int) $actor['user_id'], $itemId]);
-        if ($stmt->rowCount() === 1) {
-            (new ActivityLog($pdo))->create([
-                'user_id' => (int) $actor['user_id'],
-                'item_id' => $itemId,
-                'action' => 'Found report ' . $next . ' by staff',
-                'old_status' => 'pending',
-                'new_status' => $next
-            ]);
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                "UPDATE items
+                 SET verification_status = ?, verified_by = ?, verified_at = NOW()
+                 WHERE item_id = ? AND item_type = 'found' AND verification_status = 'pending'"
+            );
+            $stmt->execute([$next, (int) $actor['user_id'], $itemId]);
+
+            if ($stmt->rowCount() === 1) {
+                (new ActivityLog($pdo))->create([
+                    'user_id' => (int) $actor['user_id'],
+                    'item_id' => $itemId,
+                    'action' => 'Found report ' . $next . ' by staff',
+                    'old_status' => 'pending',
+                    'new_status' => $next
+                ]);
+            }
+            $pdo->commit();
+            $feedback = $stmt->rowCount() === 1
+                ? 'Found report ' . $next . '.'
+                : 'Report not found or it has already been reviewed.';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
         }
-        $feedback = $stmt->rowCount() === 1
-            ? 'Found report ' . $next . '.'
-            : 'Report not found or it has already been reviewed.';
     } catch (Throwable $e) {
         $error = claim_error($e);
     }
