@@ -211,6 +211,7 @@ class ItemLifecycle
                  ON items.location_id = locations.location_id
              WHERE items.item_type = 'found'
                AND items.item_status = 'active'
+               AND items.verification_status = 'verified'
                AND items.created_at <= NOW() - INTERVAL 30 DAY
              ORDER BY items.created_at ASC"
         )->fetchAll(PDO::FETCH_ASSOC);
@@ -235,6 +236,7 @@ class ItemLifecycle
             if (
                 $item['item_type'] !== 'found' ||
                 $item['item_status'] !== 'active' ||
+                $item['verification_status'] !== 'verified' ||
                 !(int) $item['due']
             ) {
                 throw new DomainException(
