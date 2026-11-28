@@ -64,6 +64,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'UPDATE users SET role_id = ? WHERE user_id = ?'
             );
             $update->execute([(int) $roleId, $targetId]);
+            try {
+                $log = $pdo->prepare(
+                    'INSERT INTO activity_logs (user_id, item_id, action, old_status, new_status)
+                     VALUES (?, NULL, ?, ?, ?)'
+                );
+                $log->execute([
+                    (int) $actor['user_id'],
+                    'admin_changed_user_role:' . (int) $targetId,
+                    (string) $target['role_name'],
+                    $newRole
+                ]);
+            } catch (Throwable $logError) {
+                error_log('Admin role-change audit failed: ' . $logError->getMessage());
+            }
             $feedback = 'Role updated for ' . $target['full_name'] . '.';
 
         } elseif ($action === 'toggle_status') {
@@ -73,6 +87,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'UPDATE users SET is_active = ? WHERE user_id = ?'
             );
             $update->execute([$newActive, $targetId]);
+            try {
+                $log = $pdo->prepare(
+                    'INSERT INTO activity_logs (user_id, item_id, action, old_status, new_status)
+                     VALUES (?, NULL, ?, ?, ?)'
+                );
+                $log->execute([
+                    (int) $actor['user_id'],
+                    'admin_toggled_user_status:' . (int) $targetId,
+                    $target['is_active'] ? 'active' : 'inactive',
+                    $newActive ? 'active' : 'inactive'
+                ]);
+            } catch (Throwable $logError) {
+                error_log('Admin account-status audit failed: ' . $logError->getMessage());
+            }
             $feedback = $newActive
                 ? 'Account reactivated.'
                 : 'Account deactivated.';
