@@ -82,6 +82,7 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
                 <a href="<?= $base_url ?>staff/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Staff Dashboard</a>
                 <a href="<?= $base_url ?>staff/reports.php" class="<?= app_nav_active('reports.php', $current_page) ?>">Report Review</a>
+                <a href="<?= $base_url ?>staff/intake.php" class="<?= app_nav_active('intake.php', $current_page) ?>">Physical Intake</a>
                 <a href="<?= $base_url ?>contact.php" class="<?= app_nav_active('contact.php', $current_page) ?>">Contact</a>
                 <a href="<?= $base_url ?>staff/claims.php" class="<?= app_nav_active('claims.php', $current_page) ?>">Staff Claims</a>
                 <a href="<?= $base_url ?>staff/items.php" class="<?= app_nav_active('items.php', $current_page) ?>">Returns &amp; Expiry</a>
