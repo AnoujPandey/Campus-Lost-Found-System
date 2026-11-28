@@ -12,7 +12,7 @@ $keyword = trim((string) filter_input(INPUT_GET, 'keyword'));
 $status = (string) filter_input(INPUT_GET, 'status');
 
 $statuses = [
-    'active', 'pending', 'approved', 'rejected',
+    'active', 'pending', 'approved', 'rejected', 'verified',
     'cancelled', 'claimed', 'returned', 'closed',
     'expired', 'donated'
 ];
