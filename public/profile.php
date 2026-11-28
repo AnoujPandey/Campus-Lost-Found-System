@@ -2,22 +2,25 @@
 
 declare(strict_types=1);
 
-// =========================================
-// Campus Lost & Found System
 // User Profile
-// =========================================
-
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/portal-nav.php';
 
 // Require authentication
 start_auth_session();
 require_login();
 
-$user_id = $_SESSION['user_id'];
+header('Cache-Control: no-store');
 
+$user_id = (int) $_SESSION['user_id'];
+
+
+// =========================================
 // Retrieve current user information
+// =========================================
+
 try {
 
     $sql = "
@@ -59,7 +62,11 @@ try {
     exit('Unable to load profile.');
 }
 
+
+// =========================================
 // Prevent XSS
+// =========================================
+
 function escape_profile_html($value): string
 {
     return htmlspecialchars(
@@ -69,7 +76,11 @@ function escape_profile_html($value): string
     );
 }
 
+
+// =========================================
 // Generate profile initials
+// =========================================
+
 $nameParts = preg_split(
     '/\s+/u',
     trim($user['full_name']),
@@ -91,26 +102,38 @@ if ($initials === '') {
     $initials = 'U';
 }
 
+
+// =========================================
 // Format account role
-$roleLabel = match ($user['role_name']) {
+// =========================================
+
+$role = $user['role_name'];
+
+$roleLabel = match ($role) {
 
     'admin' => 'Administrator',
     'staff' => 'Campus Staff',
     'user' => 'Student',
-    default => ucfirst($user['role_name'])
+    default => ucfirst($role)
 
 };
 
+
 // Format joined date
+
 $joinedDate = date(
     'F j, Y',
     strtotime($user['created_at'])
 );
 
-// Prepare personal information fields
+
+// =========================================
+// Personal information fields
+// =========================================
+
 $profileFields = [
 
-    'Student ID' => $user['student_id'],
+    'Account ID' => $user['student_id'],
 
     'Full name' => $user['full_name'],
 
@@ -121,6 +144,96 @@ $profileFields = [
     'Account role' => $roleLabel,
 
     'Member since' => $joinedDate
+
+];
+
+
+// =========================================
+// Role-Based Dashboard
+// =========================================
+
+$dashboard = auth_dashboard($role);
+
+$dashboardLabel = match ($role) {
+
+    'admin' => 'Back to Admin Dashboard',
+    'staff' => 'Back to Staff Portal',
+    default => 'Back to Listings'
+
+};
+
+
+// =========================================
+// Role-Based Quick Actions
+// =========================================
+
+// Reuse the common navigation rules
+$quickActions = portal_nav_links($role);
+
+// Remove the current profile page
+unset($quickActions['Profile']);
+
+
+// Quick action descriptions
+
+$actionDescriptions = [
+
+    'Listings' =>
+        'Browse lost and found belongings',
+
+    'Report Lost' =>
+        'Submit a missing item report',
+
+    'Report Found' =>
+        'Report a discovered item',
+
+    'My Reports' =>
+        'View and manage your reports',
+
+    'My Claims' =>
+        'Track your ownership requests',
+
+    'Notifications' =>
+        'View your latest updates',
+
+    'Contact' =>
+        'Contact the Lost & Found office',
+
+    'Staff Dashboard' =>
+        'View staff dashboard and statistics',
+
+    'Receive Found Item' =>
+        'Record items received at the office',
+
+    'Verify Reports' =>
+        'Review submitted item reports',
+
+    'Walk-in Claims' =>
+        'Manage in-person ownership claims',
+
+    'Manage Claims' =>
+        'Review and manage ownership requests',
+
+    'Returns & Expiry' =>
+        'Manage item returns and expired items',
+
+    'Activity Logs' =>
+        'View system activity records',
+
+    'Admin Dashboard' =>
+        'View administration statistics',
+
+    'Manage Accounts' =>
+        'Manage user accounts and roles',
+
+    'Manage Reports' =>
+        'Review and manage item reports',
+
+    'Claims' =>
+        'View and manage ownership claims',
+
+    'Support Messages' =>
+        'Review incoming contact messages'
 
 ];
 
@@ -165,6 +278,7 @@ $profileFields = [
             font-size: 13px;
             font-weight: 600;
         }
+
 
         /* Profile identity */
 
@@ -228,6 +342,7 @@ $profileFields = [
             border-radius: 50%;
         }
 
+
         /* Personal information */
 
         .profile-grid {
@@ -258,6 +373,7 @@ $profileFields = [
             font-weight: 600;
             overflow-wrap: anywhere;
         }
+
 
         /* Quick actions */
 
@@ -299,6 +415,7 @@ $profileFields = [
             background: #eff6ff;
             color: #2563eb;
             border-radius: 8px;
+            font-size: 20px;
         }
 
         .profile-action-icon svg {
@@ -329,6 +446,23 @@ $profileFields = [
             font-size: 18px;
         }
 
+        .profile-action-disabled {
+            opacity: 0.65;
+            background: #f8fafc;
+        }
+
+        .profile-action-disabled:hover {
+            border-color: #e2e8f0;
+        }
+
+        .profile-pending {
+            display: block;
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 5px;
+        }
+
+
         /* Account actions */
 
         .profile-account-actions {
@@ -348,6 +482,13 @@ $profileFields = [
         .profile-account-actions form {
             margin: 0;
         }
+
+        .profile-security-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
 
         /* Responsive layout */
 
@@ -376,6 +517,10 @@ $profileFields = [
             .profile-account-actions button {
                 width: 100%;
             }
+
+            .profile-security-buttons {
+                flex-direction: column;
+            }
         }
 
     </style>
@@ -383,6 +528,7 @@ $profileFields = [
 </head>
 
 <body class="app-page">
+
 
 <!-- ================= HEADER ================= -->
 
@@ -409,7 +555,9 @@ $profileFields = [
             <div class="app-user">
 
                 <span>
+
                     <?= escape_profile_html($user['full_name']) ?>
+
                 </span>
 
                 <form method="post" action="logout.php">
@@ -418,7 +566,9 @@ $profileFields = [
 
                     <button type="submit"
                             class="app-btn app-btn-secondary">
+
                         Log out
+
                     </button>
 
                 </form>
@@ -427,31 +577,15 @@ $profileFields = [
 
         </div>
 
-        <nav class="app-nav" aria-label="Main navigation">
-            <a href="listings.php">All Items</a>
-            <a href="listings.php?type=lost">Lost Items</a>
-            <a href="listings.php?type=found">Found Items</a>
-            <?php if ($user['role_name'] === 'user'): ?>
-                <a href="my-claims.php">My Claims</a>
-                <a href="report-lost.php">+ Report Lost</a>
-                <a href="report-found.php">+ Report Found</a>
-                <a href="contact.php">Contact</a>
-            <?php elseif ($user['role_name'] === 'staff'): ?>
-                <a href="contact.php">Contact</a>
-                <a href="staff/claims.php">Staff Claims</a>
-                <a href="staff/items.php">Returns &amp; Expiry</a>
-                <a href="staff/activity-logs.php">Activity Logs</a>
-            <?php elseif ($user['role_name'] === 'admin'): ?>
-                <a href="admin/dashboard.php">Admin Dashboard</a>
-                <a href="admin/users.php">User Management</a>
-            <?php endif; ?>
-            <a href="profile.php" class="active" aria-current="page">My Profile</a>
-        </nav>
 
+        <!-- Common Role-Based Navigation -->
+
+        <?php render_portal_nav('', 'profile.php'); ?>
 
     </div>
 
 </header>
+
 
 <!-- ================= MAIN CONTENT ================= -->
 
@@ -459,9 +593,10 @@ $profileFields = [
 
     <div class="profile-wrapper">
 
-        <a href="listings.php" class="profile-back">
+        <a href="<?= escape_profile_html($dashboard) ?>"
+           class="profile-back">
 
-            &larr; Back to listings
+            &larr; <?= escape_profile_html($dashboardLabel) ?>
 
         </a>
 
@@ -469,9 +604,10 @@ $profileFields = [
 
             <h2>My Profile</h2>
 
-            <p>View your campus account information.</p>
+            <p>View and manage your campus account information.</p>
 
         </div>
+
 
         <!-- ================= PROFILE INFORMATION ================= -->
 
@@ -488,12 +624,15 @@ $profileFields = [
                 <div class="profile-identity-info">
 
                     <h2>
+
                         <?= escape_profile_html($user['full_name']) ?>
+
                     </h2>
 
                     <p class="profile-role">
 
                         <?= escape_profile_html($roleLabel) ?>
+
                         &middot; Dong-Eui University
 
                     </p>
@@ -508,7 +647,18 @@ $profileFields = [
 
                 </div>
 
+
+                <!-- Edit Profile Button -->
+
+                <a href="edit-profile.php"
+                   class="app-btn">
+
+                    Edit Profile
+
+                </a>
+
             </div>
+
 
             <h3>Personal information</h3>
 
@@ -538,176 +688,129 @@ $profileFields = [
 
         </section>
 
+
         <!-- ================= QUICK ACTIONS ================= -->
 
         <section class="app-panel profile-panel">
 
-            <h3>Quick actions</h3>
+            <h3>
+
+                <?= escape_profile_html($roleLabel) ?> Quick Actions
+
+            </h3>
 
             <div class="profile-actions-grid">
 
-                <!-- Browse items -->
+                <?php foreach ($quickActions as $label => $page): ?>
 
-                <a href="listings.php" class="profile-action">
+                    <?php
 
-                    <span class="profile-action-icon">
+                    // Check whether the destination exists
+                    $pageExists = is_file(
+                        __DIR__ . '/' . $page
+                    );
 
-                        <svg viewBox="0 0 24 24"
-                             fill="none"
-                             stroke="currentColor"
-                             stroke-width="1.8"
-                             aria-hidden="true">
+                    $description =
+                        $actionDescriptions[$label] ?? '';
 
-                            <circle cx="10.5" cy="10.5" r="6.5"/>
+                    ?>
 
-                            <path d="m16 16 5 5"/>
+                    <?php if ($pageExists): ?>
 
-                        </svg>
+                        <!-- Available Quick Action -->
 
-                    </span>
+                        <a href="<?= escape_profile_html($page) ?>"
+                           class="profile-action">
 
-                    <span class="profile-action-info">
+                            <span class="profile-action-icon">
 
-                        <span class="profile-action-title">
-                            Browse items
-                        </span>
+                                <svg viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     aria-hidden="true">
 
-                        <span class="profile-action-description">
-                            Find lost and found belongings
-                        </span>
+                                    <rect x="3"
+                                          y="3"
+                                          width="18"
+                                          height="18"
+                                          rx="2"/>
 
-                    </span>
+                                    <path d="M8 12h8m-4-4 4 4-4 4"/>
 
-                    <span class="profile-action-arrow">
-                        &rsaquo;
-                    </span>
+                                </svg>
 
-                </a>
+                            </span>
 
-                <!-- My claims -->
+                            <span class="profile-action-info">
 
-                <?php if ($user['role_name'] === 'user'): ?>
-<a href="my-claims.php" class="profile-action">
+                                <span class="profile-action-title">
 
-                    <span class="profile-action-icon">
+                                    <?= escape_profile_html($label) ?>
 
-                        <svg viewBox="0 0 24 24"
-                             fill="none"
-                             stroke="currentColor"
-                             stroke-width="1.8"
-                             aria-hidden="true">
+                                </span>
 
-                            <rect x="5" y="4" width="14"
-                                  height="17" rx="2"/>
+                                <span class="profile-action-description">
 
-                            <path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/>
+                                    <?= escape_profile_html($description) ?>
 
-                        </svg>
+                                </span>
 
-                    </span>
+                            </span>
 
-                    <span class="profile-action-info">
+                            <span class="profile-action-arrow">
 
-                        <span class="profile-action-title">
-                            My claims
-                        </span>
+                                &rsaquo;
 
-                        <span class="profile-action-description">
-                            Track your ownership requests
-                        </span>
+                            </span>
 
-                    </span>
+                        </a>
 
-                    <span class="profile-action-arrow">
-                        &rsaquo;
-                    </span>
+                    <?php else: ?>
 
-                </a>
-<?php endif; ?>
+                        <!-- Feature not available yet -->
 
-                <!-- Report lost -->
+                        <div class="profile-action profile-action-disabled"
+                             aria-disabled="true">
 
-                <?php if ($user['role_name'] === 'user'): ?>
-<a href="report-lost.php" class="profile-action">
+                            <span class="profile-action-icon">
 
-                    <span class="profile-action-icon">
+                                &#128274;
 
-                        <svg viewBox="0 0 24 24"
-                             fill="none"
-                             stroke="currentColor"
-                             stroke-width="1.8"
-                             aria-hidden="true">
+                            </span>
 
-                            <rect x="3" y="5" width="18"
-                                  height="15" rx="2"/>
+                            <span class="profile-action-info">
 
-                            <path d="M3 9h18M8 14h8"/>
+                                <span class="profile-action-title">
 
-                        </svg>
+                                    <?= escape_profile_html($label) ?>
 
-                    </span>
+                                </span>
 
-                    <span class="profile-action-info">
+                                <span class="profile-action-description">
 
-                        <span class="profile-action-title">
-                            Report lost
-                        </span>
+                                    <?= escape_profile_html($description) ?>
 
-                        <span class="profile-action-description">
-                            Submit a missing item report
-                        </span>
+                                </span>
 
-                    </span>
+                                <span class="profile-pending">
 
-                    <span class="profile-action-arrow">
-                        &rsaquo;
-                    </span>
+                                    Coming soon
 
-                </a>
-<?php endif; ?>
+                                </span>
 
-                <!-- Report found -->
+                            </span>
 
-                <a href="report-found.php" class="profile-action">
+                        </div>
 
-                    <span class="profile-action-icon">
+                    <?php endif; ?>
 
-                        <svg viewBox="0 0 24 24"
-                             fill="none"
-                             stroke="currentColor"
-                             stroke-width="1.8"
-                             aria-hidden="true">
-
-                            <rect x="3" y="5" width="18"
-                                  height="15" rx="2"/>
-
-                            <path d="M3 9h18M8 14h8M12 10v8"/>
-
-                        </svg>
-
-                    </span>
-
-                    <span class="profile-action-info">
-
-                        <span class="profile-action-title">
-                            Report found
-                        </span>
-
-                        <span class="profile-action-description">
-                            Help return a discovered item
-                        </span>
-
-                    </span>
-
-                    <span class="profile-action-arrow">
-                        &rsaquo;
-                    </span>
-
-                </a>
+                <?php endforeach; ?>
 
             </div>
 
         </section>
+
 
         <!-- ================= ACCOUNT ACTIONS ================= -->
 
@@ -720,23 +823,42 @@ $profileFields = [
                     <h3>Account security</h3>
 
                     <p>
+
+                        Manage your password and account information.
+
+                    </p>
+
+                    <p>
+
                         Sign out when using a shared or public computer.
+
                     </p>
 
                 </div>
 
-                <form method="post" action="logout.php">
+                <div class="profile-security-buttons">
 
-                    <?= csrf_field() ?>
+                    <a href="edit-profile.php#change-password"
+                       class="app-btn app-btn-secondary">
 
-                    <button type="submit"
-                            class="app-btn app-btn-danger">
+                        Change Password
 
-                        Log out
+                    </a>
 
-                    </button>
+                    <form method="post" action="logout.php">
 
-                </form>
+                        <?= csrf_field() ?>
+
+                        <button type="submit"
+                                class="app-btn app-btn-danger">
+
+                            Log out
+
+                        </button>
+
+                    </form>
+
+                </div>
 
             </div>
 
@@ -746,11 +868,13 @@ $profileFields = [
 
 </main>
 
+
 <!-- ================= FOOTER ================= -->
 
 <footer class="app-footer">
 
     &copy; <?= date('Y') ?> Campus Lost &amp; Found
+
     &middot; Dong-Eui University
 
 </footer>

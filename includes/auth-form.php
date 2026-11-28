@@ -7,8 +7,8 @@ $pageTitle = $isRegister
     : 'Welcome back';
 
 $pageDescription = $isRegister
-    ? 'Join your campus community.'
-    : 'Sign in to your campus account.';
+    ? 'Create your student account.'
+    : 'Sign in using your account ID or email.';
 
 function auth_e($value): string
 {
@@ -25,6 +25,7 @@ $csrfField = csrf_field();
 // Define login and registration fields
 $fields = [];
 
+// Registration fields
 if ($isRegister) {
 
     $fields = [
@@ -51,17 +52,38 @@ if ($isRegister) {
     ];
 }
 
-$fields[] = [
-    'name' => 'email',
-    'label' => 'Email address',
-    'type' => 'email',
-    'placeholder' => 'you@example.com',
-    'value' => $email,
-    'maxlength' => 150,
-    'autocomplete' => 'email',
-    'required' => true
-];
 
+// Email for registration
+// Account ID or Email for login
+
+if ($isRegister) {
+
+    $fields[] = [
+        'name' => 'email',
+        'label' => 'Email address',
+        'type' => 'email',
+        'placeholder' => 'you@example.com',
+        'value' => $email,
+        'maxlength' => 150,
+        'autocomplete' => 'email',
+        'required' => true
+    ];
+
+} else {
+
+    $fields[] = [
+        'name' => 'identifier',
+        'label' => 'Account ID or Email',
+        'type' => 'text',
+        'placeholder' => 'Enter account ID or email',
+        'value' => $identifier ?? '',
+        'maxlength' => 150,
+        'autocomplete' => 'username',
+        'required' => true
+    ];
+}
+
+// Optional phone number for registration
 if ($isRegister) {
 
     $fields[] = [
@@ -76,6 +98,7 @@ if ($isRegister) {
     ];
 }
 
+// Password field
 $fields[] = [
     'name' => 'password',
     'label' => 'Password',
@@ -90,6 +113,7 @@ $fields[] = [
     'required' => true
 ];
 
+// Confirm password for registration
 if ($isRegister) {
 
     $fields[] = [
@@ -102,7 +126,6 @@ if ($isRegister) {
         'required' => true
     ];
 }
-
 ?>
 
 <!DOCTYPE html>
@@ -145,7 +168,6 @@ if ($isRegister) {
     </div>
 
     <!-- Authentication card -->
-
     <section class="auth-card <?=
         $isRegister ? 'auth-card-register' : ''
     ?>">
@@ -153,13 +175,11 @@ if ($isRegister) {
         <div class="auth-heading">
 
             <h2><?= auth_e($pageTitle) ?></h2>
-
             <p><?= auth_e($pageDescription) ?></p>
 
         </div>
 
         <!-- Registration success -->
-
         <?php if (!$isRegister && !empty($registered)): ?>
 
             <div class="auth-alert auth-success"
@@ -169,11 +189,22 @@ if ($isRegister) {
                 You can now sign in.
 
             </div>
+        <?php endif; ?>
+
+        <!-- Logout success -->
+        <?php if (
+            !$isRegister &&
+            !empty($logged_out)
+        ): ?>
+
+            <div class="auth-alert auth-success"
+                 role="status">
+                You have been logged out successfully.
+            </div>
 
         <?php endif; ?>
 
         <!-- General errors -->
-
         <?php if (isset($errors['general'])): ?>
 
             <div class="auth-alert" role="alert">
@@ -185,7 +216,6 @@ if ($isRegister) {
         <?php endif; ?>
 
         <!-- Authentication form -->
-
         <form method="post"
               action="<?= $isRegister
                   ? 'register.php'
@@ -199,15 +229,12 @@ if ($isRegister) {
                 : 'auth-form' ?>">
 
                 <?php foreach ($fields as $field): ?>
-
                     <?php
 
                     $name = $field['name'];
-
                     $hasError = isset($errors[$name]);
 
                     ?>
-
                     <div class="auth-field">
 
                         <label for="<?= auth_e($name) ?>">
@@ -221,15 +248,10 @@ if ($isRegister) {
                             <?php endif; ?>
 
                         </label>
-
                         <input
-
                             type="<?= auth_e($field['type']) ?>"
-
                             id="<?= auth_e($name) ?>"
-
                             name="<?= auth_e($name) ?>"
-
                             placeholder="<?= auth_e(
                                 $field['placeholder']
                             ) ?>"
@@ -247,7 +269,9 @@ if ($isRegister) {
                                 ? 'true' : 'false' ?>"
 
                             <?php if ($hasError): ?>
+
                                 aria-describedby="error-<?= auth_e($name) ?>"
+
                             <?php endif; ?>
 
                             <?php if (isset($field['maxlength'])): ?>
@@ -270,13 +294,22 @@ if ($isRegister) {
 
                         >
 
-                        <!-- Password requirements -->
-
+                        <!-- Student ID requirements -->
                         <?php if (
                             $isRegister &&
-                            $name === 'password'
+                            $name === 'student_id'
                         ): ?>
+                            <small>
+                                3-30 characters. Letters, numbers,
+                                hyphens and underscores are allowed.
+                            </small>
 
+                        <?php endif; ?>
+
+                        <!-- Password requirements -->
+                       <?php if (
+                        $isRegister && $name === 'password' && !$hasError
+                        ): ?>
                             <small>
                                 At least 8 characters, including
                                 uppercase, lowercase and a number.
@@ -285,7 +318,6 @@ if ($isRegister) {
                         <?php endif; ?>
 
                         <!-- Field error -->
-
                         <?php if ($hasError): ?>
 
                             <p class="auth-error"
@@ -298,13 +330,11 @@ if ($isRegister) {
                         <?php endif; ?>
 
                     </div>
-
                 <?php endforeach; ?>
 
             </div>
 
             <!-- Password visibility control -->
-
             <label class="auth-password-toggle">
 
                 <input type="checkbox"
@@ -314,8 +344,7 @@ if ($isRegister) {
 
             </label>
 
-            <!-- Submit -->
-
+            <!-- Submit button -->
             <button type="submit"
                     class="app-btn auth-submit">
 
@@ -328,7 +357,6 @@ if ($isRegister) {
         </form>
 
         <!-- Switch between login and register -->
-
         <div class="auth-switch">
 
             <?php if ($isRegister): ?>
@@ -344,16 +372,17 @@ if ($isRegister) {
                 <a href="register.php">Create an account</a>
 
             <?php endif; ?>
-
         </div>
 
     </section>
 
+    <!-- Back to public listings -->
     <a href="listings.php" class="auth-back">
 
         &larr; Back to listings
 
     </a>
+
 
     <p class="auth-copyright">
 
@@ -361,9 +390,10 @@ if ($isRegister) {
         &middot; Dong-Eui University
 
     </p>
-
 </main>
 
+
+<!-- Password visibility -->
 <script>
 
     const toggle = document.getElementById('show-password');
@@ -382,14 +412,9 @@ if ($isRegister) {
                 field.type = toggle.checked
                     ? 'text'
                     : 'password';
-
             }
-
         });
-
     });
-
 </script>
-
 </body>
 </html>
