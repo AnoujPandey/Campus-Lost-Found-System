@@ -83,12 +83,9 @@ function render_portal_nav(
 
     foreach ($links as $label => $page) {
 
-        // Skip pages that have not been implemented yet
-        $filePath = __DIR__ . '/../public/' . $page;
-
-        if (!is_file($filePath)) {
-            continue;
-        }
+        // Always render the complete role menu on every page.
+        // Do not let the current page or file-existence checks shrink
+        // the navigation when moving between Listings and report forms.
 
         // Highlight current page
         $isActive = $currentPage === $page;
