@@ -29,7 +29,16 @@ try {
 
 $item = $itemModel->findById($itemId);
 
-if (!$item || (!$isStaff && $item['item_status'] !== 'active')) {
+if (
+    !$item ||
+    (!$isStaff && $item['item_status'] !== 'active') ||
+    (
+        $item['item_type'] === 'found' &&
+        $item['verification_status'] !== 'verified' &&
+        !$isStaff &&
+        (int) $item['user_id'] !== (int) $actor['user_id']
+    )
+) {
     http_response_code(404);
     exit('Item not found.');
 }
