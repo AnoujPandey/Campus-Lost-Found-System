@@ -118,7 +118,7 @@ function app_nav_active(
           href="<?= $safe_base_url ?>assets/css/forms.css">
 
     <link rel="stylesheet"
-          href="<?= $safe_base_url ?>assets/css/app.css">
+          href="<?= $safe_base_url ?>assets/css/app.css?v=2">
 
 </head>
 
@@ -140,11 +140,7 @@ function app_nav_active(
                href="<?= $homeUrl ?>"
                style="text-decoration:none;color:inherit;">
 
-                <div class="app-logo" aria-hidden="true">
-
-                    LF
-
-                </div>
+                <img class="app-logo" src="<?= $safe_base_url ?>assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
 

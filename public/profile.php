@@ -254,7 +254,7 @@ $actionDescriptions = [
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
     <link rel="stylesheet" href="assets/css/forms.css">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=2">
 
     <style>
 
@@ -540,7 +540,7 @@ $actionDescriptions = [
 
             <div class="app-brand">
 
-                <div class="app-logo">LF</div>
+                <img class="app-logo" src="assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
 

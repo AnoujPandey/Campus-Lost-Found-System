@@ -91,16 +91,12 @@
 }
 
 .app-logo {
+    display: block;
     width: 56px;
     height: 56px;
-    display: grid;
-    place-items: center;
-    background: #ffffff url('../branding/deu-logo.webp')
-                center / contain no-repeat;
+    object-fit: contain;
+    background: #ffffff;
     border-radius: 50%;
-    color: transparent;
-    font-size: 0;
-    overflow: hidden;
     flex-shrink: 0;
 }
 

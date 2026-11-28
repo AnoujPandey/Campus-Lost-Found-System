@@ -59,7 +59,7 @@ function claim_header(
           href="<?= $base ?>assets/css/forms.css">
 
     <link rel="stylesheet"
-          href="<?= $base ?>assets/css/app.css">
+          href="<?= $base ?>assets/css/app.css?v=2">
 
     <style>
 
@@ -206,7 +206,7 @@ function claim_header(
 
             <div class="app-brand">
 
-                <div class="app-logo">LF</div>
+                <img class="app-logo" src="<?= $base ?>assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
 

@@ -67,7 +67,7 @@ function report_old(string $field): string
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
     <link rel="stylesheet" href="assets/css/forms.css">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=2">
 
     <style>
 
@@ -250,7 +250,7 @@ function report_old(string $field): string
                href="<?= report_e($dashboard) ?>"
                style="text-decoration:none;color:inherit;">
 
-                <div class="app-logo">LF</div>
+                <img class="app-logo" src="assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
 
