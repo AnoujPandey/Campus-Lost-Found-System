@@ -5,6 +5,16 @@
 function start_auth_session(): void
 {
     if (session_status() === PHP_SESSION_NONE) {
+        $cookieParams = session_get_cookie_params();
+        ini_set('session.use_strict_mode', '1');
+        session_set_cookie_params([
+            'lifetime' => $cookieParams['lifetime'],
+            'path' => $cookieParams['path'],
+            'domain' => $cookieParams['domain'],
+            'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]);
         session_start();
     }
 }
