@@ -79,7 +79,8 @@ INSERT INTO items (
     item_type,
     item_status,
     date_lost_found,
-    image_path
+    image_path,
+    created_at
 )
 SELECT
     u.user_id,
@@ -90,7 +91,12 @@ SELECT
     demo.item_type,
     'active',
     demo.report_date,
-    demo.image_path
+    demo.image_path,
+    CASE
+        WHEN demo.item_name = 'iPhone'
+        THEN NOW() - INTERVAL 35 DAY
+        ELSE NOW()
+    END
 FROM (
     SELECT
         'Brown Wallet' AS item_name,
