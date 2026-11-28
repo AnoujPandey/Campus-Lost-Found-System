@@ -272,6 +272,7 @@ class ItemMatcher
                 "SELECT item_id,
                         item_type,
                         item_status,
+                        verification_status,
                         created_at <= NOW() - INTERVAL 30 DAY AS due
                  FROM items
                  WHERE item_id IN (?, ?)
@@ -293,6 +294,7 @@ class ItemMatcher
                 $items[$foundId]['item_type'] !== 'found' ||
                 $items[$lostId]['item_status'] !== 'active' ||
                 $items[$foundId]['item_status'] !== 'active' ||
+                $items[$foundId]['verification_status'] !== 'verified' ||
                 (int) $items[$foundId]['due']
             ) {
                 throw new DomainException(
