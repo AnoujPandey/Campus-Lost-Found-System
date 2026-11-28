@@ -27,9 +27,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $feedback = $stmt->rowCount() ? 'Message deleted.' : 'Message not found.';
         } elseif (in_array($action, ['mark_read', 'mark_replied'], true)) {
             $next = $action === 'mark_read' ? 'read' : 'replied';
-            $stmt = $pdo->prepare('UPDATE contact_messages SET status = ? WHERE message_id = ?');
-            $stmt->execute([$next, $messageId]);
-            $feedback = $stmt->rowCount() ? 'Message status updated.' : 'Message not found.';
+            $expected = $action === 'mark_read' ? 'new' : 'read';
+            $stmt = $pdo->prepare('UPDATE contact_messages SET status = ? WHERE message_id = ? AND status = ?');
+            $stmt->execute([$next, $messageId, $expected]);
+            $feedback = $stmt->rowCount()
+                ? 'Message status updated.'
+                : 'Message not found or its status has already changed.';
         } else {
             throw new InvalidArgumentException('Invalid message action.');
         }
