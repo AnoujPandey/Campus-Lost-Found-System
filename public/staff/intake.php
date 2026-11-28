@@ -33,21 +33,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$locationId]);
         if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Choose a valid location.');
 
-        $stmt = $pdo->prepare(
-            "INSERT INTO items (user_id, category_id, location_id, item_name, description,
-                                item_type, item_status, date_lost_found, verification_status, verified_by, verified_at)
-             VALUES (?, ?, ?, ?, ?, 'found', 'active', ?, 'verified', ?, NOW())"
-        );
-        $stmt->execute([(int)$actor['user_id'], $categoryId, $locationId, $name, $description, $date, (int)$actor['user_id']]);
-        $itemId = (int) $pdo->lastInsertId();
-        (new ActivityLog($pdo))->create([
-            'user_id' => (int) $actor['user_id'],
-            'item_id' => $itemId,
-            'action' => 'Physical found item received and verified by staff',
-            'old_status' => null,
-            'new_status' => 'verified'
-        ]);
-        $success = 'Physical intake record created and marked as staff-verified.';
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                "INSERT INTO items (user_id, category_id, location_id, item_name, description,
+                                    item_type, item_status, date_lost_found, verification_status, verified_by, verified_at)
+                 VALUES (?, ?, ?, ?, ?, 'found', 'active', ?, 'verified', ?, NOW())"
+            );
+            $stmt->execute([(int)$actor['user_id'], $categoryId, $locationId, $name, $description, $date, (int)$actor['user_id']]);
+            $itemId = (int) $pdo->lastInsertId();
+            (new ActivityLog($pdo))->create([
+                'user_id' => (int) $actor['user_id'],
+                'item_id' => $itemId,
+                'action' => 'Physical found item received and verified by staff',
+                'old_status' => null,
+                'new_status' => 'verified'
+            ]);
+            $pdo->commit();
+            $success = 'Physical intake record created and marked as staff-verified.';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     } catch (Throwable $e) {
         $error = claim_error($e);
     }
