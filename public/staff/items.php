@@ -14,7 +14,8 @@ $allowedViews = [
     'claimed',
     'overdue',
     'returned',
-    'expired'
+    'expired',
+    'donated'
 ];
 
 $view = $_GET['status'] ?? 'claimed';
@@ -38,13 +39,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'expire') {
             $lifecycle->expireItem($itemId, $staffId);
             claim_flash('Item successfully marked as expired.');
+        } elseif ($action === 'donate') {
+            $lifecycle->donateItem($itemId, $staffId);
+            claim_flash('Item successfully marked as donated.');
         } else {
             throw new InvalidArgumentException('Invalid action.');
         }
 
         claim_redirect(
             'items.php?status=' .
-            ($action === 'return' ? 'claimed' : 'overdue')
+            ($action === 'return'
+                ? 'claimed'
+                : ($action === 'donate' ? 'donated' : 'overdue'))
         );
 
     } catch (Throwable $e) {
@@ -58,7 +64,8 @@ $dueItems = $lifecycle->getDueItems();
 
 $stats = [
     'returned' => 0,
-    'expired' => 0
+    'expired' => 0,
+    'donated' => 0
 ];
 
 $rows = claim_sql(
@@ -66,7 +73,7 @@ $rows = claim_sql(
     "SELECT item_status, COUNT(*) AS total
      FROM items
      WHERE item_type = 'found'
-       AND item_status IN ('returned', 'expired')
+       AND item_status IN ('returned', 'expired', 'donated')
      GROUP BY item_status"
 )->fetchAll(PDO::FETCH_ASSOC);
 
@@ -76,7 +83,7 @@ foreach ($rows as $row) {
 
 $historyItems = [];
 
-if (in_array($view, ['returned', 'expired'], true)) {
+if (in_array($view, ['returned', 'expired', 'donated'], true)) {
     $historyItems = claim_sql(
         $pdo,
         "SELECT items.*,
@@ -114,6 +121,11 @@ $dashboardCards = [
         'label' => 'Expired items',
         'count' => $stats['expired'],
         'color' => '#64748b'
+    ],
+    'donated' => [
+        'label' => 'Donated items',
+        'count' => $stats['donated'],
+        'color' => '#7c3aed'
     ]
 ];
 
@@ -124,7 +136,7 @@ claim_header('Item lifecycle management', '../');
 <style>
     .lifecycle-stats {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 14px;
         margin: 20px 0 28px;
     }
@@ -208,6 +220,13 @@ claim_header('Item lifecycle management', '../');
     .lifecycle-item form {
         margin: 0;
         align-self: center;
+    }
+
+    .lifecycle-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
     }
 
     .lifecycle-empty {
@@ -350,10 +369,10 @@ claim_header('Item lifecycle management', '../');
 <h2 class="lifecycle-heading">Overdue found items</h2>
 
 <div class="claim-notice">
-    Found reports become eligible for expiration after
-    30 days. Expiring an item cancels any remaining
-    pending claims. Expiration does not authorize disposal
-    or donation of the physical item.
+    Found reports become eligible for review after 30 days.
+    Staff may expire a report or record that the physical item
+    was donated. Donation is blocked when an approved claim exists;
+    any pending claims are cancelled and logged.
 </div>
 
 <?php if (!$dueItems): ?>
@@ -393,20 +412,23 @@ claim_header('Item lifecycle management', '../');
             </div>
         </div>
 
-        <form method="post"
-              onsubmit="return confirm('Expire this report and cancel its pending claims?');">
+        <div class="lifecycle-actions">
+            <form method="post"
+                  onsubmit="return confirm('Expire this report and cancel its pending claims?');">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="expire">
+                <input type="hidden" name="item_id" value="<?= (int) $item['item_id'] ?>">
+                <button type="submit" class="app-btn app-btn-danger">Expire Item</button>
+            </form>
 
-            <?= csrf_field() ?>
-
-            <input type="hidden" name="action" value="expire">
-
-            <input type="hidden" name="item_id"
-                   value="<?= (int) $item['item_id'] ?>">
-
-            <button type="submit" class="app-btn app-btn-danger">
-                Expire Item
-            </button>
-        </form>
+            <form method="post"
+                  onsubmit="return confirm('Confirm that this physical item has been donated? Pending claims will be cancelled.');">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="donate">
+                <input type="hidden" name="item_id" value="<?= (int) $item['item_id'] ?>">
+                <button type="submit" class="app-btn">Mark as Donated</button>
+            </form>
+        </div>
     </section>
 <?php endforeach; ?>
 
@@ -415,13 +437,17 @@ claim_header('Item lifecycle management', '../');
     <h2 class="lifecycle-heading">
         <?= $view === 'returned'
             ? 'Returned items'
-            : 'Expired items' ?>
+            : ($view === 'donated' ? 'Donated items' : 'Expired items') ?>
     </h2>
 
     <div class="claim-notice">
-        <?= $view === 'returned'
-            ? 'These found items have been successfully returned.'
-            : 'These found reports have expired. Expiration does not authorize disposal or donation.' ?>
+        <?php if ($view === 'returned'): ?>
+            These found items have been successfully returned.
+        <?php elseif ($view === 'donated'): ?>
+            These found items have been recorded as donated by staff.
+        <?php else: ?>
+            These found reports have expired. Expiration alone does not authorize donation.
+        <?php endif; ?>
     </div>
 
     <?php if (!$historyItems): ?>
