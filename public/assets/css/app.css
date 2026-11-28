@@ -69,10 +69,12 @@
 /* 3. Header */
 
 .app-page .app-header {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
     background: var(--app-white);
     border-bottom: 1px solid var(--app-border);
-    box-shadow: none;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
 .app-header-inner {
