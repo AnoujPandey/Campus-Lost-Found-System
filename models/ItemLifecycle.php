@@ -304,4 +304,92 @@ class ItemLifecycle
             throw $e;
         }
     }
+
+    // =====================================
+    // 5. Donate an overdue found item
+    // =====================================
+
+    public function donateItem(int $itemId, int $staffId): void
+    {
+        claim_actor($this->db, $staffId, true);
+        $this->db->beginTransaction();
+
+        try {
+            $item = $this->lockItem($itemId);
+
+            if (
+                $item['item_type'] !== 'found' ||
+                $item['item_status'] !== 'active' ||
+                !(int) $item['due']
+            ) {
+                throw new DomainException(
+                    'Only active found items unclaimed for at least 30 days can be donated.'
+                );
+            }
+
+            $approvedClaims = claim_sql(
+                $this->db,
+                "SELECT claim_id FROM claims
+                 WHERE item_id = ? AND claim_status = 'approved'
+                 FOR UPDATE",
+                [$itemId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            if ($approvedClaims) {
+                throw new DomainException(
+                    'This item has an approved claim and cannot be donated.'
+                );
+            }
+
+            release_item_matches(
+                $this->db,
+                $itemId,
+                $staffId,
+                'item donation'
+            );
+
+            $pendingClaims = claim_sql(
+                $this->db,
+                "SELECT claim_id FROM claims
+                 WHERE item_id = ? AND claim_status = 'pending'
+                 FOR UPDATE",
+                [$itemId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            foreach ($pendingClaims as $claim) {
+                $claimId = (int) $claim['claim_id'];
+                claim_sql(
+                    $this->db,
+                    "UPDATE claims SET claim_status = 'cancelled'
+                     WHERE claim_id = ? AND claim_status = 'pending'",
+                    [$claimId]
+                );
+
+                $this->log->create([
+                    'user_id' => $staffId,
+                    'item_id' => $itemId,
+                    'action' => 'Claim #' . $claimId
+                        . ' cancelled due to item donation',
+                    'old_status' => 'pending',
+                    'new_status' => 'cancelled'
+                ]);
+            }
+
+            $this->changeStatus(
+                $itemId,
+                $staffId,
+                'active',
+                'donated',
+                'Found item donated after 30-day holding period'
+            );
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
 }
