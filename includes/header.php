@@ -140,11 +140,13 @@ function app_nav_active(
                href="<?= $homeUrl ?>"
                style="text-decoration:none;color:inherit;">
 
-                <div class="app-logo" aria-hidden="true">
-
-                    LF
-
-                </div>
+                <img
+                    class="app-logo"
+                    src="<?= $safe_base_url ?>assets/images/dong-eui-university-logo.webp"
+                    alt="Dong-Eui University logo"
+                    width="56"
+                    height="56"
+                >
 
                 <div>
 
