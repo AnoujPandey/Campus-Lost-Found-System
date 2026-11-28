@@ -8,6 +8,7 @@ $actor = claim_require($pdo, true, '../login.php');
 
 $counts = [
     'pending_claims' => (int) $pdo->query("SELECT COUNT(*) FROM claims WHERE claim_status = 'pending'")->fetchColumn(),
+    'pending_verification' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND verification_status = 'pending'")->fetchColumn(),
     'active_found' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active'")->fetchColumn(),
     'handover' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'claimed'")->fetchColumn(),
     'overdue' => (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active' AND created_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn()
@@ -25,12 +26,14 @@ claim_header('Staff dashboard', '../');
 <p class="claim-muted">Welcome, <?= claim_e($actor['full_name']) ?>. Use these tools to review reports and help return found items.</p>
 <div class="staff-home-grid">
 <a class="staff-home-card" href="claims.php?status=pending"><span>Pending claims</span><strong><?= $counts['pending_claims'] ?></strong></a>
+<a class="staff-home-card" href="reports.php?verification=pending"><span>Reports awaiting verification</span><strong><?= $counts['pending_verification'] ?></strong></a>
 <a class="staff-home-card" href="reports.php"><span>Active found reports</span><strong><?= $counts['active_found'] ?></strong></a>
 <a class="staff-home-card" href="items.php?status=claimed"><span>Awaiting handover</span><strong><?= $counts['handover'] ?></strong></a>
 <a class="staff-home-card" href="items.php?status=overdue"><span>Overdue found items</span><strong><?= $counts['overdue'] ?></strong></a>
 </div>
 <div class="staff-home-links">
-<a class="app-btn" href="reports.php">Review found reports</a>
+<a class="app-btn" href="reports.php?verification=pending">Verify found reports</a>
+<a class="app-btn app-btn-secondary" href="intake.php">Physical intake</a>
 <a class="app-btn app-btn-secondary" href="claims.php">Manage claims</a>
 <a class="app-btn app-btn-secondary" href="items.php">Returns &amp; expiry</a>
 <a class="app-btn app-btn-secondary" href="activity-logs.php">Activity logs</a>
