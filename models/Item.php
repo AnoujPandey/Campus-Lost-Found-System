@@ -96,6 +96,7 @@ class Item
                 JOIN locations
                     ON items.location_id = locations.location_id
                 WHERE items.item_status = 'active'
+                  AND (items.item_type = 'lost' OR items.verification_status = 'verified')
                 ORDER BY items.created_at DESC";
 
         return $this->db->query($sql)->fetchAll();
@@ -131,7 +132,8 @@ class Item
                     ON items.category_id = categories.category_id
                 JOIN locations
                     ON items.location_id = locations.location_id
-                WHERE items.item_status = 'active'";
+                WHERE items.item_status = 'active'
+                  AND (items.item_type = 'lost' OR items.verification_status = 'verified')";
 
         $params = [];
 
