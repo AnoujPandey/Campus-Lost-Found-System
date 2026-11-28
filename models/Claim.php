@@ -132,6 +132,7 @@ class Claim
             // Only active, non-expired found items.
             if (
                 $item['item_type'] !== 'found' ||
+                $item['verification_status'] !== 'verified' ||
                 $item['item_status'] !== 'active' ||
                 (int) $item['due']
             ) {
@@ -405,6 +406,7 @@ class Claim
 
                 if (
                     $item['item_type'] !== 'found' ||
+                    $item['verification_status'] !== 'verified' ||
                     $item['item_status'] !== 'active' ||
                     (int) $item['due']
                 ) {
