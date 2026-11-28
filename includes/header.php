@@ -1,5 +1,15 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
+    $cookieParams = session_get_cookie_params();
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'lifetime' => $cookieParams['lifetime'],
+        'path' => $cookieParams['path'],
+        'domain' => $cookieParams['domain'],
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
     session_start();
 }
 
@@ -68,6 +78,9 @@ function app_nav_active(string $page, string $currentPage): string
                 <a href="<?= $base_url ?>listings.php?type=found" class="<?= $current_page === 'listings.php' && ($_GET['type'] ?? '') === 'found' ? 'active' : '' ?>">Found Items</a>
                 <a href="<?= $base_url ?>admin/dashboard.php" class="<?= app_nav_active('dashboard.php', $current_page) ?>">Admin Dashboard</a>
                 <a href="<?= $base_url ?>admin/users.php" class="<?= app_nav_active('users.php', $current_page) ?>">User Management</a>
+                <a href="<?= $base_url ?>staff/claims.php" class="<?= app_nav_active('claims.php', $current_page) ?>">Staff Claims</a>
+                <a href="<?= $base_url ?>staff/items.php" class="<?= app_nav_active('items.php', $current_page) ?>">Returns &amp; Expiry</a>
+                <a href="<?= $base_url ?>staff/activity-logs.php" class="<?= app_nav_active('activity-logs.php', $current_page) ?>">Activity Logs</a>
             </nav>
         <?php elseif ($is_staff): ?>
             <nav class="app-nav" aria-label="Staff navigation">
