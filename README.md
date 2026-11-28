@@ -939,3 +939,71 @@ Semester: Fall 2026
 Project: Campus Lost & Found System
 
 Developed as a collaborative academic term project.
+
+---
+
+## 22. Team Responsibilities and Integration Ownership
+
+The team should use the following ownership map. It reflects the
+actual filenames in this repository; the original assignment names
+`public/report.php` and `public/items.php` are represented here by
+`report-lost.php`, `report-found.php`, and `listings.php`.
+
+| Member | Primary responsibility | Repository files |
+|---|---|---|
+| Kabiraj | Authentication and security | `includes/auth.php`, `includes/csrf.php`, `public/login.php`, `public/register.php`, `public/logout.php`, `public/profile.php` |
+| Anish | Lost/found reports and item presentation | `public/report-lost.php`, `public/report-found.php`, `public/listings.php`, `public/item-detail.php`, `public/edit-item.php`, item image handling, `models/Item.php` |
+| Topendra | Contact and administration | `public/contact.php`, `public/admin/dashboard.php`, `public/admin/users.php`, `public/admin/messages.php`, `includes/header.php`, `includes/footer.php` |
+| Anouj | Claims, matching, lifecycle and operational audit | `public/my-claims.php`, `public/item-matches.php`, `public/staff/claims.php`, `public/staff/items.php`, `public/staff/activity-logs.php`, `models/Claim.php`, `models/ItemMatcher.php`, `models/ItemLifecycle.php`, `models/ActivityLog.php` |
+
+Supporting pages cross module boundaries: `public/staff/reports.php`
+should be coordinated by Anish (report workflow) and Kabiraj (access
+control); `public/staff/intake.php` needs Anish (item data) and Anouj
+(audit/lifecycle); `public/staff/dashboard.php` is an integration
+surface for staff operations.
+
+### Shared database ownership
+
+The table domains are divided by responsibility:
+
+- Kabiraj: `roles`, `users`.
+- Anish: `categories`, `locations`, `items`.
+- Topendra: `contact_messages`.
+- Anouj: `claims`, `matches`, `activity_logs`.
+
+**One designated integrator must own the final merged
+`database/schema.sql` and `database/seed.sql`.** Each member should
+submit a focused SQL change or migration for their tables rather than
+replacing the complete shared files. The integrator checks foreign
+keys, column names, indexes, role values, seed IDs and migration order.
+
+For a new database, create the database, import `schema.sql`, then
+import `seed.sql`, and finally configure the local
+`config/db.php` from `config/db.example.php`. For an existing
+database, back it up first and apply only the migrations required by
+its current schema. Do not blindly re-run seed data or migration
+statements on a populated database.
+
+### Integration and review checklist
+
+Before a module is considered complete:
+
+1. Use the shared PDO connection from `config/db.php`; do not introduce
+   a second connection file or MySQLi-style `$conn` code.
+2. Use the canonical database column names from `schema.sql`.
+3. Protect state-changing POST actions with the shared CSRF helper.
+4. Recheck active account status and current database role for
+   privileged operations; do not rely only on a role cached in session.
+5. Record important staff/admin changes in `activity_logs`. When a
+   database update and its audit record are one operation, commit them
+   in the same transaction.
+6. Escape output, validate submitted data types and lengths, and use
+   prepared statements.
+7. Run PHP syntax checks and the module's functional tests before
+   requesting integration.
+
+The current navigation and staff workflows should use the real
+repository filenames listed above. Do not add duplicate alias pages
+named `report.php` or `items.php` unless a course rubric explicitly
+requires those exact paths.
+
