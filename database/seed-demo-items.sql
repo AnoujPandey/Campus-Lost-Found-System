@@ -207,6 +207,17 @@ AND NOT EXISTS (
       AND i.item_type = demo.item_type
 );
 
+-- Keep the seeded iPhone eligible for the 30-day staff workflow
+-- even when this seed script is run again after the demo row exists.
+UPDATE items i
+JOIN users u
+    ON u.user_id = i.user_id
+SET i.created_at = NOW() - INTERVAL 35 DAY
+WHERE u.email = 'found_test@example.com'
+  AND i.item_name = 'iPhone'
+  AND i.item_type = 'found'
+  AND i.item_status = 'active';
+
 COMMIT;
 
 
