@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/claim-layout.php';
+require_once __DIR__ . '/../../models/ActivityLog.php';
 
 $actor = claim_require($pdo, true, '../login.php');
 $allowed = ['pending', 'verified', 'rejected'];
@@ -26,6 +27,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              WHERE item_id = ? AND item_type = 'found' AND verification_status = 'pending'"
         );
         $stmt->execute([$next, (int) $actor['user_id'], $itemId]);
+        if ($stmt->rowCount() === 1) {
+            (new ActivityLog($pdo))->create([
+                'user_id' => (int) $actor['user_id'],
+                'item_id' => $itemId,
+                'action' => 'Found report ' . $next . ' by staff',
+                'old_status' => 'pending',
+                'new_status' => $next
+            ]);
+        }
         $feedback = $stmt->rowCount() === 1
             ? 'Found report ' . $next . '.'
             : 'Report not found or it has already been reviewed.';
