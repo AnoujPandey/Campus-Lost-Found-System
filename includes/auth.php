@@ -1,50 +1,54 @@
 <?php
-// Authentication and Session Management
+declare(strict_types=1);
 
-// 1. Start or resume a session
+// Authentication and Session Management.
+
 function start_auth_session(): void
 {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
+    if (session_status() !== PHP_SESSION_NONE) {
+        return;
     }
+
+    // Apply cookie protections before PHP creates the session cookie.
+    $https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== ''
+        && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');
+
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $https,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+
+    session_start();
 }
 
-// 2. Check user credentials
 function login_user(PDO $pdo, string $email, string $password): bool
 {
     start_auth_session();
 
-    // Find the user and their role
-    $sql = "SELECT users.user_id,
-                   users.full_name,
-                   users.email,
-                   users.password_hash,
-                   roles.role_name
+    $sql = "SELECT users.user_id, users.full_name, users.email,
+                   users.password_hash, roles.role_name
             FROM users
             JOIN roles ON users.role_id = roles.role_id
-            WHERE users.email = :email
-              AND users.is_active = 1";
+            WHERE users.email = :email AND users.is_active = 1";
 
     $statement = $pdo->prepare($sql);
     $statement->execute(['email' => $email]);
+    $user = $statement->fetch(PDO::FETCH_ASSOC);
 
-    $user = $statement->fetch();
-
-    // Check whether the user exists
-    if (!$user) {
+    if (!$user || !password_verify($password, $user['password_hash'])) {
         return false;
     }
 
-    // Verify the entered password
-    if (!password_verify($password, $user['password_hash'])) {
-        return false;
-    }
-
-    // Generate a new session ID for security
     session_regenerate_id(true);
 
-    // Store user information in the session
-    $_SESSION['user_id'] = $user['user_id'];
+    $_SESSION['user_id'] = (int) $user['user_id'];
     $_SESSION['full_name'] = $user['full_name'];
     $_SESSION['email'] = $user['email'];
     $_SESSION['role'] = $user['role_name'];
@@ -52,15 +56,12 @@ function login_user(PDO $pdo, string $email, string $password): bool
     return true;
 }
 
-// 3. Check login status
 function is_logged_in(): bool
 {
     start_auth_session();
-
     return isset($_SESSION['user_id']);
 }
 
-// 4. Get current user information
 function current_user(): ?array
 {
     if (!is_logged_in()) {
@@ -68,14 +69,13 @@ function current_user(): ?array
     }
 
     return [
-        'user_id' => $_SESSION['user_id'],
-        'full_name' => $_SESSION['full_name'],
-        'email' => $_SESSION['email'],
-        'role' => $_SESSION['role']
+        'user_id' => (int) $_SESSION['user_id'],
+        'full_name' => (string) ($_SESSION['full_name'] ?? ''),
+        'email' => (string) ($_SESSION['email'] ?? ''),
+        'role' => (string) ($_SESSION['role'] ?? '')
     ];
 }
 
-// 5. Require login before accessing a page
 function require_login(string $login_page = 'login.php'): void
 {
     if (!is_logged_in()) {
@@ -84,29 +84,25 @@ function require_login(string $login_page = 'login.php'): void
     }
 }
 
-// 6. Restrict access based on user role
+// Legacy session-role helper. New protected workflows should use
+// claim_require(PDO ...) so account status and role are rechecked in DB.
 function require_role(string $required_role): void
 {
     require_login();
 
-    if ($_SESSION['role'] !== $required_role) {
+    if (($_SESSION['role'] ?? null) !== $required_role) {
         http_response_code(403);
         exit('Access denied.');
     }
 }
 
-// 7. Log out the current user
 function logout_user(): void
 {
     start_auth_session();
-
-    // Clear session data
     $_SESSION = [];
 
-    // Remove the session cookie
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
-
         setcookie(session_name(), '', [
             'expires' => time() - 3600,
             'path' => $params['path'],
@@ -117,6 +113,5 @@ function logout_user(): void
         ]);
     }
 
-    // Destroy the session
     session_destroy();
 }
