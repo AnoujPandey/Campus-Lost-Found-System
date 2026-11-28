@@ -3,7 +3,7 @@ name: PHP syntax check
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, final/admin-contact]
 
 jobs:
   php-lint:
