@@ -11,16 +11,14 @@ $itemModel = new Item($pdo);
 
 // Verify account and role
 $isStaff = false;
+$viewerRole = '';
 
 if ($viewer) {
     try {
         $actor = claim_actor($pdo, (int) $viewer['user_id']);
 
-        $isStaff = in_array(
-            $actor['role_name'],
-            ['staff', 'admin'],
-            true
-        );
+        $viewerRole = (string) $actor['role_name'];
+        $isStaff = $viewerRole === 'staff';
     } catch (DomainException $e) {
         $viewer = null;
     }
@@ -195,78 +193,30 @@ $message = claim_take_flash();
             </div>
         </div>
 
-        <!-- Main navigation -->
-
+        <!-- One role-specific navigation bar -->
         <nav class="app-nav" aria-label="Main navigation">
-
-            <a href="listings.php"
-               class="<?= $filters['type'] === '' ? 'active' : '' ?>">
-                All Items
-            </a>
-
-            <a href="listings.php?type=lost"
-               class="<?= $filters['type'] === 'lost' ? 'active' : '' ?>">
-                Lost Items
-            </a>
-
-            <a href="listings.php?type=found"
-               class="<?= $filters['type'] === 'found' ? 'active' : '' ?>">
-                Found Items
-            </a>
-
-            <?php if ($viewer): ?>
-                <?php if ($viewer && ($actor['role_name'] ?? '') === 'user'): ?>
-<a href="my-claims.php">
-                    My Claims
-                </a>
-<?php endif; ?>
+            <a href="listings.php" class="<?= $filters['type'] === '' ? 'active' : '' ?>">All Items</a>
+            <a href="listings.php?type=lost" class="<?= $filters['type'] === 'lost' ? 'active' : '' ?>">Lost Items</a>
+            <a href="listings.php?type=found" class="<?= $filters['type'] === 'found' ? 'active' : '' ?>">Found Items</a>
+            <?php if ($viewerRole === 'user'): ?>
+                <a href="my-claims.php">My Claims</a>
+                <a href="report-lost.php">+ Report Lost</a>
+                <a href="report-found.php">+ Report Found</a>
+                <a href="contact.php">Contact</a>
+            <?php elseif ($viewerRole === 'staff'): ?>
+                <a href="contact.php">Contact</a>
+                <a href="staff/claims.php">Staff Claims</a>
+                <a href="staff/items.php">Returns &amp; Expiry</a>
+                <a href="staff/activity-logs.php">Activity Logs</a>
+            <?php elseif ($viewerRole === 'admin'): ?>
+                <a href="admin/dashboard.php">Admin Dashboard</a>
+                <a href="admin/users.php">User Management</a>
+            <?php else: ?>
+                <a href="report-lost.php">+ Report Lost</a>
+                <a href="report-found.php">+ Report Found</a>
+                <a href="contact.php">Contact</a>
             <?php endif; ?>
-
-            <?php if (!$viewer || ($actor['role_name'] ?? '') === 'user'): ?>
-<a href="report-lost.php">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="report-found.php" class="app-nav-primary">
-                + Report Found
-            </a>
-
         </nav>
-
-        <!-- Staff management navigation -->
-
-        <?php if ($isStaff): ?>
-
-            <nav class="listing-staff-nav"
-                 aria-label="Staff management navigation">
-
-                <span class="listing-staff-label">
-                    Staff Management
-                </span>
-
-                <?php if (is_file(__DIR__ . '/staff/claims.php')): ?>
-                    <a href="staff/claims.php">
-                        Staff Claims
-                    </a>
-                <?php endif; ?>
-
-                <?php if (is_file(__DIR__ . '/staff/items.php')): ?>
-                    <a href="staff/items.php">
-                        Returns &amp; Expiry
-                    </a>
-                <?php endif; ?>
-
-                <?php if (is_file(__DIR__ . '/staff/activity-logs.php')): ?>
-                    <a href="staff/activity-logs.php">
-                        Activity Logs
-                    </a>
-                <?php endif; ?>
-
-            </nav>
-
-        <?php endif; ?>
-
     </div>
 </header>
 

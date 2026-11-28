@@ -18,8 +18,7 @@ function claim_header(
 
     global $pdo;
 
-    $isStaff = false;
-    $isStudent = false;
+    $navRole = '';
 
     if ($viewer) {
         try {
@@ -28,14 +27,7 @@ function claim_header(
                 (int) $viewer['user_id']
             );
 
-            $isStaff = in_array(
-                $navActor['role_name'],
-                ['staff', 'admin'],
-                true
-            );
-
-            $isStudent =
-                $navActor['role_name'] === 'user';
+            $navRole = (string) $navActor['role_name'];
 
         } catch (DomainException $e) {
             $viewer = null;
@@ -304,92 +296,34 @@ function claim_header(
             </div>
         </div>
 
-        <!-- Main navigation -->
-
-        <nav class="app-nav" aria-label="Main navigation">
-
-            <a href="<?= $base ?>listings.php">
-                All Items
-            </a>
-
-            <a href="<?= $base ?>listings.php?type=lost">
-                Lost Items
-            </a>
-
-            <a href="<?= $base ?>listings.php?type=found">
-                Found Items
-            </a>
-
-            <?php if ($viewer): ?>
-                <?php if ($isStudent): ?>
-<a href="<?= $base ?>my-claims.php">
-                    My Claims
-                </a>
-<?php endif; ?>
+        <!-- One consistent navigation bar, filtered by the current database role. -->
+        <?php
+            $currentPage = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
+            $currentType = (string) ($_GET['type'] ?? '');
+        ?>
+        <nav class="app-nav" aria-label="<?= $navRole === 'admin' ? 'Administration' : ($navRole === 'staff' ? 'Staff' : 'Student') ?> navigation">
+            <a href="<?= $base ?>listings.php" class="<?= $currentPage === 'listings.php' && $currentType === '' ? 'active' : '' ?>">All Items</a>
+            <a href="<?= $base ?>listings.php?type=lost" class="<?= $currentPage === 'listings.php' && $currentType === 'lost' ? 'active' : '' ?>">Lost Items</a>
+            <a href="<?= $base ?>listings.php?type=found" class="<?= $currentPage === 'listings.php' && $currentType === 'found' ? 'active' : '' ?>">Found Items</a>
+            <?php if ($navRole === 'admin'): ?>
+                <a href="<?= $base ?>admin/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Admin Dashboard</a>
+                <a href="<?= $base ?>admin/users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>">User Management</a>
+            <?php elseif ($navRole === 'staff'): ?>
+                <a href="<?= $base ?>contact.php" class="<?= $currentPage === 'contact.php' ? 'active' : '' ?>">Contact</a>
+                <a href="<?= $base ?>staff/claims.php" class="<?= $currentPage === 'claims.php' ? 'active' : '' ?>">Staff Claims</a>
+                <a href="<?= $base ?>staff/items.php" class="<?= $currentPage === 'items.php' ? 'active' : '' ?>">Returns &amp; Expiry</a>
+                <a href="<?= $base ?>staff/activity-logs.php" class="<?= $currentPage === 'activity-logs.php' ? 'active' : '' ?>">Activity Logs</a>
+            <?php elseif ($navRole === 'user'): ?>
+                <a href="<?= $base ?>my-claims.php" class="<?= $currentPage === 'my-claims.php' ? 'active' : '' ?>">My Claims</a>
+                <a href="<?= $base ?>report-lost.php" class="<?= $currentPage === 'report-lost.php' ? 'active' : '' ?>">+ Report Lost</a>
+                <a href="<?= $base ?>report-found.php" class="<?= $currentPage === 'report-found.php' ? 'active' : '' ?>">+ Report Found</a>
+                <a href="<?= $base ?>contact.php" class="<?= $currentPage === 'contact.php' ? 'active' : '' ?>">Contact</a>
+            <?php elseif (!$viewer): ?>
+                <a href="<?= $base ?>report-found.php" class="<?= $currentPage === 'report-found.php' ? 'active' : '' ?>">+ Report Found</a>
             <?php endif; ?>
-
-            <?php if (!$viewer || $isStudent): ?>
-<a href="<?= $base ?>report-lost.php">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="<?= $base ?>report-found.php"
-               class="app-nav-primary">
-                + Report Found
-            </a>
-
         </nav>
 
-        <!-- Staff management navigation -->
-
-        <?php if ($isStaff): ?>
-
-            <nav class="claim-staff-nav"
-                 aria-label="Staff management navigation">
-
-                <span class="claim-staff-label">
-                    Staff Management
-                </span>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/claims.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/claims.php">
-                        Staff Claims
-                    </a>
-
-                <?php endif; ?>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/items.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/items.php">
-                        Returns &amp; Expiry
-                    </a>
-
-                <?php endif; ?>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/activity-logs.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/activity-logs.php">
-                        Activity Logs
-                    </a>
-
-                <?php endif; ?>
-
-            </nav>
-
-        <?php endif; ?>
-
-    </div>
-</header>
-
-<!-- =========================================
+        <!-- =========================================
      MAIN CONTENT
      ========================================= -->
 
