@@ -307,9 +307,8 @@ if ($isRegister) {
                         <?php endif; ?>
 
                         <!-- Password requirements -->
-                        <?php if (
-                            $isRegister &&
-                            $name === 'password'
+                       <?php if (
+                        $isRegister && $name === 'password' && !$hasError
                         ): ?>
                             <small>
                                 At least 8 characters, including

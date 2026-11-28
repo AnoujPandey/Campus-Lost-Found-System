@@ -2,22 +2,20 @@
 
 declare(strict_types=1);
 
-// =========================================
 // Campus Lost & Found System
 // User Registration
-// =========================================
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/validation.php';
 
-// Start session
+// Start secure session
 start_auth_session();
 
-// Redirect users who are already logged in
+// Redirect already authenticated users
 if (is_logged_in()) {
-    header('Location: listings.php');
-    exit;
+    redirect_by_role();
 }
 
 // Initialize form variables
@@ -27,20 +25,14 @@ $email = '';
 $phone = '';
 $errors = [];
 
-
-// =========================================
 // Process Registration Form
-// =========================================
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // 1. Verify CSRF token
-    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
-        http_response_code(403);
-        exit('Invalid CSRF token.');
-    }
+    // Verify CSRF token
+    require_csrf();
 
-    // 2. Validate submitted data types
+    //  Validate submitted data types
     $fields = [
         'student_id',
         'full_name',
@@ -52,13 +44,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     foreach ($fields as $field) {
 
-        if (isset($_POST[$field]) && !is_string($_POST[$field])) {
+        if (!is_string($_POST[$field] ?? '')) {
             http_response_code(400);
             exit('Invalid form data.');
         }
     }
 
-    // 3. Retrieve submitted values
+    // Retrieve submitted values
     $student_id = trim($_POST['student_id'] ?? '');
     $full_name = trim($_POST['full_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -67,78 +59,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirm_password = $_POST['confirm_password'] ?? '';
 
 
-    // =========================================
     // Form Validation
-    // =========================================
 
-    // 4. Validate student ID
-    if (
-        strlen($student_id) < 3 ||
-        strlen($student_id) > 30 ||
-        !preg_match('/^[A-Za-z0-9_-]+$/', $student_id)
-    ) {
+    // Validate student ID
+    if (!validate_account_id($student_id)) {
+
         $errors['student_id'] =
             'Student ID must contain 3-30 valid characters.';
     }
 
-    // 5. Validate full name
-    if (
-        mb_strlen($full_name) < 2 ||
-        mb_strlen($full_name) > 100
-    ) {
+    // Validate full name
+    if (!validate_full_name($full_name)) {
+
         $errors['full_name'] =
             'Full name must be 2-100 characters.';
     }
 
-    // 6. Validate email
-    if (
-        !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        strlen($email) > 150
-    ) {
+    // Validate email
+    if (!validate_email($email)) {
+
         $errors['email'] =
             'Please enter a valid email address.';
     }
 
-    // 7. Validate optional phone number
-    if ($phone !== '' && mb_strlen($phone) > 30) {
+    // Validate phone number
+    if (!validate_phone($phone)) {
 
         $errors['phone'] =
             'Phone number must not exceed 30 characters.';
     }
 
-    // 8. Validate password
-    if (
-        strlen($password) < 8 ||
-        !preg_match('/[A-Z]/', $password) ||
-        !preg_match('/[a-z]/', $password) ||
-        !preg_match('/[0-9]/', $password)
-    ) {
-        $errors['password'] =
-            'Password must contain at least 8 characters, '
-            . 'an uppercase letter, a lowercase letter and a number.';
-    } elseif (strlen($password) > 72 || str_contains($password, "\0")) {
+    // Validate password
+    if (!validate_password($password)) {
 
         $errors['password'] =
-            'Password must not exceed 72 bytes or contain null characters.';
+            'Password must contain 8-72 bytes, '
+            . 'including uppercase, lowercase and a number.';
     }
 
-    // 9. Confirm password
-    if ($password !== $confirm_password) {
+    // Confirm password
+    if (!validate_confirm_password(
+        $password,
+        $confirm_password
+    )) {
 
         $errors['confirm_password'] =
             'Passwords do not match.';
     }
 
 
-    // =========================================
-    // Create User Account
-    // =========================================
+    // Create Student Account
 
     if (empty($errors)) {
 
         try {
 
-            // 10. Find the ordinary user role
+            // Always retrieve the student role
             $role_sql = "
                 SELECT role_id
                 FROM roles
@@ -156,63 +132,106 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($role_id === false) {
 
                 throw new RuntimeException(
-                    'Default user role not found.'
+                    'Default student role not found.'
                 );
             }
 
-            // 11. Securely hash the password
-            $password_hash = password_hash(
-                $password,
-                PASSWORD_DEFAULT
+            //  Check duplicate account ID
+            $statement = $pdo->prepare(
+                "SELECT user_id
+                 FROM users
+                 WHERE student_id = :student_id"
             );
 
-            // 12. Insert user into the database
-            $sql = "
-                INSERT INTO users (
-                    role_id,
-                    student_id,
-                    full_name,
-                    email,
-                    phone,
-                    password_hash
-                )
-                VALUES (
-                    :role_id,
-                    :student_id,
-                    :full_name,
-                    :email,
-                    :phone,
-                    :password_hash
-                )
-            ";
-
-            $statement = $pdo->prepare($sql);
-
             $statement->execute([
-
-                'role_id' => $role_id,
-
-                'student_id' => $student_id,
-
-                'full_name' => $full_name,
-
-                'email' => $email,
-
-                'phone' => $phone !== ''
-                    ? $phone
-                    : null,
-
-                'password_hash' => $password_hash
-
+                'student_id' => $student_id
             ]);
 
-            // 13. Redirect after successful registration
-            header('Location: login.php?registered=1');
-            exit;
+            if ($statement->fetchColumn() !== false) {
+
+                $errors['student_id'] =
+                    'This student ID is already registered.';
+            }
+
+
+            // Check duplicate email address
+            $statement = $pdo->prepare(
+                "SELECT user_id
+                 FROM users
+                 WHERE email = :email"
+            );
+
+            $statement->execute([
+                'email' => $email
+            ]);
+
+            if ($statement->fetchColumn() !== false) {
+
+                $errors['email'] =
+                    'This email is already registered.';
+            }
+
+
+            // Insert account if validation is successful
+            if (empty($errors)) {
+
+                // Securely hash password
+                $password_hash = password_hash(
+                    $password,
+                    PASSWORD_DEFAULT
+                );
+
+                $sql = "
+                    INSERT INTO users (
+                        role_id,
+                        student_id,
+                        full_name,
+                        email,
+                        phone,
+                        password_hash,
+                        is_active
+                    )
+                    VALUES (
+                        :role_id,
+                        :student_id,
+                        :full_name,
+                        :email,
+                        :phone,
+                        :password_hash,
+                        1
+                    )
+                ";
+
+                $statement = $pdo->prepare($sql);
+
+                $statement->execute([
+
+                    'role_id' => (int) $role_id,
+
+                    'student_id' => $student_id,
+
+                    'full_name' => $full_name,
+
+                    'email' => $email,
+
+                    'phone' => $phone !== ''
+                        ? $phone
+                        : null,
+
+                    'password_hash' => $password_hash
+                ]);
+
+                // Generate a new CSRF token
+                regenerate_csrf_token();
+
+                // Redirect after successful registration
+                header('Location: login.php?registered=1');
+                exit;
+            }
 
         } catch (PDOException $e) {
 
-            // Handle duplicate student ID or email
+            // Handle duplicate ID or email
             if (
                 $e->getCode() === '23000' &&
                 (int) ($e->errorInfo[1] ?? 0) === 1062
@@ -239,10 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-
-// =========================================
-// Load Modern Registration Interface
-// =========================================
+// Load registration interface
 
 $authMode = 'register';
 
