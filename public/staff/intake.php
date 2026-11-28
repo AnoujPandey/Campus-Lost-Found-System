@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/claim-layout.php';
+require_once __DIR__ . '/../../models/ActivityLog.php';
 
 $actor = claim_require($pdo, true, '../login.php');
 $error = '';
@@ -38,6 +39,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              VALUES (?, ?, ?, ?, ?, 'found', 'active', ?, 'verified', ?, NOW())"
         );
         $stmt->execute([(int)$actor['user_id'], $categoryId, $locationId, $name, $description, $date, (int)$actor['user_id']]);
+        $itemId = (int) $pdo->lastInsertId();
+        (new ActivityLog($pdo))->create([
+            'user_id' => (int) $actor['user_id'],
+            'item_id' => $itemId,
+            'action' => 'Physical found item received and verified by staff',
+            'old_status' => null,
+            'new_status' => 'verified'
+        ]);
         $success = 'Physical intake record created and marked as staff-verified.';
     } catch (Throwable $e) {
         $error = claim_error($e);
