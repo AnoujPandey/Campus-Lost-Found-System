@@ -194,6 +194,11 @@ Import the following files in order:
 1. database/schema.sql
 2. database/seed.sql
 
+For an existing database created before report verification was added,
+run database/migrate-report-verification.sql once before using the
+staff report verification screen. Do not run that migration on a fresh
+database because schema.sql already creates the verification columns.
+
 The single seed.sql file contains the essential reference data,
 four local demonstration accounts, sample contact messages and
 eight sample lost/found reports. Importing seed.sql repeatedly
@@ -272,7 +277,8 @@ Require all denied
 Apache must honor these restrictions.
 
 For macOS XAMPP, back up the Apache configuration before
-making changes:
+making changes. These commands are optional hardening steps for
+that specific XAMPP installation; adjust paths for your own setup:
 
 ```bash
 sudo cp /Applications/XAMPP/xamppfiles/etc/httpd.conf \
@@ -319,6 +325,11 @@ Apache .htaccess restrictions.
 
 For deployment, use public/ as the document root and
 retain the image directory restrictions.
+
+For Windows XAMPP, open phpMyAdmin and import the two SQL files,
+or use the MySQL client from your XAMPP installation. The PHP
+project itself uses relative include paths and does not require
+the macOS-specific paths shown in the optional Apache commands.
 
 The XAMPP repository-root installation is intended for
 local classroom development, not public production hosting.
