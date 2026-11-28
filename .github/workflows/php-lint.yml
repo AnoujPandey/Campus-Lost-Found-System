@@ -1,4 +1,4 @@
-name: PHP syntax check
+name: PHP syntax check (PHP 8.2)
 
 on:
   pull_request:
