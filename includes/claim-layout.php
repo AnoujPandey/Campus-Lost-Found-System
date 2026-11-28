@@ -308,6 +308,9 @@ function claim_header(
             <?php if ($navRole === 'admin'): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Admin Dashboard</a>
                 <a href="<?= $base ?>admin/users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>">User Management</a>
+                <a href="<?= $base ?>staff/claims.php" class="<?= $currentPage === 'claims.php' ? 'active' : '' ?>">Staff Claims</a>
+                <a href="<?= $base ?>staff/items.php" class="<?= $currentPage === 'items.php' ? 'active' : '' ?>">Returns &amp; Expiry</a>
+                <a href="<?= $base ?>staff/activity-logs.php" class="<?= $currentPage === 'activity-logs.php' ? 'active' : '' ?>">Activity Logs</a>
             <?php elseif ($navRole === 'staff'): ?>
                 <a href="<?= $base ?>contact.php" class="<?= $currentPage === 'contact.php' ? 'active' : '' ?>">Contact</a>
                 <a href="<?= $base ?>staff/claims.php" class="<?= $currentPage === 'claims.php' ? 'active' : '' ?>">Staff Claims</a>
