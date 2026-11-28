@@ -193,10 +193,11 @@ Import the following files in order:
 
 1. database/schema.sql
 2. database/seed.sql
-3. database/seed-demo-items.sql (optional)
 
-The demonstration script is intended only for local
-development and classroom testing.
+The single seed.sql file contains the essential reference data,
+four local demonstration accounts, sample contact messages and
+eight sample lost/found reports. Importing seed.sql repeatedly
+does not intentionally duplicate the demonstration records.
 
 On macOS, the scripts can also be imported using:
 
@@ -206,9 +207,6 @@ On macOS, the scripts can also be imported using:
 
 /Applications/XAMPP/xamppfiles/bin/mysql \
 -u root -p campus_lost_found < database/seed.sql
-
-/Applications/XAMPP/xamppfiles/bin/mysql \
--u root -p campus_lost_found < database/seed-demo-items.sql
 ```
 
 Do not import the migration script into a fresh installation.
@@ -337,45 +335,24 @@ Register an account or use the optional demonstration accounts.
 
 ## 6. Demonstration Accounts
 
-The optional seed-demo-items.sql script creates three
+The combined database/seed.sql script creates four local
 demonstration accounts.
 
 | Role | Email | Password |
 |---|---|---|
+| Administrator | admin_test@example.com | CampusAdminDemo!2026 |
+| Staff | staff_test@example.com | CampusStaffDemo!2026 |
 | Student / Lost Reporter | lost_test@example.com | CampusLostDemo!2026 |
 | Student / Found Reporter | found_test@example.com | CampusFoundDemo!2026 |
-| Staff | staff_test@example.com | CampusStaffDemo!2026 |
 
-These credentials apply to newly seeded demonstration accounts.
-
-Existing accounts and passwords are not overwritten.
-
-### Create an administrator account for local demonstration
-
-For safety, the demo seed does not create a public, predictable administrator
-login. First register a normal account through the application, then promote
-that account using phpMyAdmin or the MySQL command line:
-
-```sql
-UPDATE users
-SET role_id = (SELECT role_id FROM roles WHERE role_name = 'admin')
-WHERE email = 'YOUR_REGISTERED_EMAIL';
-```
-
-Replace `YOUR_REGISTERED_EMAIL` with the email address you registered.
-Then log out and log back in so the new role is loaded into your session.
-Never promote an account you do not control, and do not use a demo account
-for a production administrator.
-
-WARNING:
-
-These are publicly known demonstration credentials.
-Never use these accounts in a production deployment.
+These public credentials are for local classroom demonstration only.
+Never use them in a production deployment. Existing accounts and
+passwords are not overwritten by the demonstration inserts.
 
 A fresh demonstration database contains:
 
 - 3 roles
-- 3 demonstration users
+- 4 demonstration users
 - 6 categories
 - 6 campus locations
 - 4 lost reports
