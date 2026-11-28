@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/claim-access.php';
+require_once __DIR__ . '/../../models/ActivityLog.php';
 
 $actor = claim_require($pdo, false, '../login.php');
 if ($actor['role_name'] !== 'admin') {
@@ -20,21 +21,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     claim_post();
     try {
         $messageId = claim_id($_POST['message_id'] ?? null);
-        $action = (string) ($_POST['action'] ?? '');
-        if ($action === 'delete') {
-            $stmt = $pdo->prepare('DELETE FROM contact_messages WHERE message_id = ?');
-            $stmt->execute([$messageId]);
-            $feedback = $stmt->rowCount() ? 'Message deleted.' : 'Message not found.';
-        } elseif (in_array($action, ['mark_read', 'mark_replied'], true)) {
-            $next = $action === 'mark_read' ? 'read' : 'replied';
-            $expected = $action === 'mark_read' ? 'new' : 'read';
-            $stmt = $pdo->prepare('UPDATE contact_messages SET status = ? WHERE message_id = ? AND status = ?');
-            $stmt->execute([$next, $messageId, $expected]);
-            $feedback = $stmt->rowCount()
-                ? 'Message status updated.'
-                : 'Message not found or its status has already changed.';
-        } else {
+        $action = $_POST['action'] ?? '';
+        if (!is_string($action)) {
             throw new InvalidArgumentException('Invalid message action.');
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $lookup = $pdo->prepare('SELECT status FROM contact_messages WHERE message_id = ? FOR UPDATE');
+            $lookup->execute([$messageId]);
+            $currentStatus = $lookup->fetchColumn();
+
+            if ($currentStatus === false) {
+                $feedback = 'Message not found.';
+            } elseif ($action === 'delete') {
+                $stmt = $pdo->prepare('DELETE FROM contact_messages WHERE message_id = ?');
+                $stmt->execute([$messageId]);
+                (new ActivityLog($pdo))->create([
+                    'user_id' => (int) $actor['user_id'],
+                    'item_id' => null,
+                    'action' => 'Deleted contact message #' . $messageId,
+                    'old_status' => (string) $currentStatus,
+                    'new_status' => 'deleted'
+                ]);
+                $feedback = 'Message deleted.';
+            } elseif (in_array($action, ['mark_read', 'mark_replied'], true)) {
+                $next = $action === 'mark_read' ? 'read' : 'replied';
+                $expected = $action === 'mark_read' ? 'new' : 'read';
+
+                if ($currentStatus !== $expected) {
+                    $feedback = 'Message status has already changed. Refresh and try again.';
+                } else {
+                    $stmt = $pdo->prepare(
+                        'UPDATE contact_messages SET status = ? WHERE message_id = ? AND status = ?'
+                    );
+                    $stmt->execute([$next, $messageId, $expected]);
+                    if ($stmt->rowCount() !== 1) {
+                        throw new RuntimeException('Contact message status update did not complete.');
+                    }
+
+                    (new ActivityLog($pdo))->create([
+                        'user_id' => (int) $actor['user_id'],
+                        'item_id' => null,
+                        'action' => 'Updated contact message #' . $messageId,
+                        'old_status' => $expected,
+                        'new_status' => $next
+                    ]);
+                    $feedback = 'Message status updated.';
+                }
+            } else {
+                throw new InvalidArgumentException('Invalid message action.');
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
         }
     } catch (Throwable $e) {
         $error = claim_error($e);
