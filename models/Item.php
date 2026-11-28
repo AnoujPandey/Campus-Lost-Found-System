@@ -191,7 +191,10 @@ class Item
                  item_name = :item_name,
                  description = :description,
                  date_lost_found = :date_lost_found,
-                 image_path = COALESCE(:image_path, image_path)
+                 image_path = COALESCE(:image_path, image_path),
+                 verification_status = CASE WHEN item_type = 'found' THEN 'pending' ELSE verification_status END,
+                 verified_by = CASE WHEN item_type = 'found' THEN NULL ELSE verified_by END,
+                 verified_at = CASE WHEN item_type = 'found' THEN NULL ELSE verified_at END
              WHERE item_id = :item_id
                AND user_id = :user_id
                AND item_status = 'active'"
