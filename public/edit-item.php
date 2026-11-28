@@ -208,6 +208,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     }
 
+                    // Remove the previous managed upload only after the DB update succeeds.
+                    $oldImagePath = (string) ($item['image_path'] ?? '');
+                    if (
+                        $imagePath !== null &&
+                        $oldImagePath !== '' &&
+                        $oldImagePath !== $imagePath &&
+                        preg_match('~^uploads/items/[a-f0-9]{32}\\.(jpg|jpeg|png|webp)$~D', $oldImagePath)
+                    ) {
+                        $oldImageFile = dirname(__DIR__) . '/' . $oldImagePath;
+                        if (is_file($oldImageFile)) {
+                            unlink($oldImageFile);
+                        }
+                    }
+
                     // Return to item details
                     header('Location: item-detail.php?id=' . (int) $id);
                     exit;
