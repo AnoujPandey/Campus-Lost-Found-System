@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
 require_once __DIR__ . '/../includes/claim-access.php';
+require_once __DIR__ . '/../includes/portal-nav.php';
 
 $viewer = current_user();
 $itemModel = new Item($pdo);
@@ -193,30 +194,8 @@ $message = claim_take_flash();
             </div>
         </div>
 
-        <!-- One role-specific navigation bar -->
-        <nav class="app-nav" aria-label="Main navigation">
-            <a href="listings.php" class="<?= $filters['type'] === '' ? 'active' : '' ?>">All Items</a>
-            <a href="listings.php?type=lost" class="<?= $filters['type'] === 'lost' ? 'active' : '' ?>">Lost Items</a>
-            <a href="listings.php?type=found" class="<?= $filters['type'] === 'found' ? 'active' : '' ?>">Found Items</a>
-            <?php if ($viewerRole === 'user'): ?>
-                <a href="my-claims.php">My Claims</a>
-                <a href="report-lost.php">+ Report Lost</a>
-                <a href="report-found.php">+ Report Found</a>
-                <a href="contact.php">Contact</a>
-            <?php elseif ($viewerRole === 'staff'): ?>
-                <a href="contact.php">Contact</a>
-                <a href="staff/claims.php">Staff Claims</a>
-                <a href="staff/items.php">Returns &amp; Expiry</a>
-                <a href="staff/activity-logs.php">Activity Logs</a>
-            <?php elseif ($viewerRole === 'admin'): ?>
-                <a href="admin/dashboard.php">Admin Dashboard</a>
-                <a href="admin/users.php">User Management</a>
-            <?php else: ?>
-                <a href="report-lost.php">+ Report Lost</a>
-                <a href="report-found.php">+ Report Found</a>
-                <a href="contact.php">Contact</a>
-            <?php endif; ?>
-        </nav>
+        <!-- Shared navigation used across all pages -->
+        <?php render_portal_nav('', 'listings.php'); ?>
     </div>
 </header>
 
