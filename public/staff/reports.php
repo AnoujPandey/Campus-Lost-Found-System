@@ -16,7 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     claim_post();
     try {
         $itemId = claim_id($_POST['item_id'] ?? null);
-        $action = (string) ($_POST['action'] ?? '');
+        $actionValue = $_POST['action'] ?? '';
+        if (!is_string($actionValue)) {
+            throw new InvalidArgumentException('Invalid report review action.');
+        }
+        $action = $actionValue;
         if (!in_array($action, ['verify', 'reject'], true)) {
             throw new InvalidArgumentException('Invalid report review action.');
         }
