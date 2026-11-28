@@ -73,6 +73,18 @@ if (
     $isApprovedClaimant = (bool) $stmt->fetchColumn();
 }
 
+// Pending or rejected found reports are visible only to their owner and staff.
+if (
+    $isFound &&
+    $item['verification_status'] !== 'verified' &&
+    !$isOwner &&
+    !$isStaff &&
+    !$isApprovedClaimant
+) {
+    http_response_code(404);
+    exit('Item not found.');
+}
+
 // Protect inactive reports
 if (!$isActive && !$isOwner && !$isStaff && !$isApprovedClaimant) {
     http_response_code(404);
