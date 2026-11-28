@@ -14,6 +14,11 @@ $locations = $pdo->query('SELECT location_id, location_name FROM locations ORDER
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     claim_post();
     try {
+        foreach (['item_name', 'description', 'date_lost_found'] as $field) {
+            if (isset($_POST[$field]) && !is_string($_POST[$field])) {
+                throw new InvalidArgumentException('Invalid form data.');
+            }
+        }
         $name = trim((string)($_POST['item_name'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $categoryId = claim_id($_POST['category_id'] ?? null);
