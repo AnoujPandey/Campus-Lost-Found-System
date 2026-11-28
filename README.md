@@ -567,6 +567,7 @@ The activity log records:
 - Linked lost-item recovery.
 - Report closure.
 - Item expiration.
+- Administrator contact-message status changes and deletion.
 
 Each record contains:
 
@@ -616,6 +617,7 @@ The system implements the following protections:
 
 - Password hashing and verification.
 - Session-based authentication.
+- HttpOnly, SameSite and HTTPS-aware Secure session cookies.
 - Session ID regeneration after login.
 - Database role checks for protected staff operations.
 - PDO prepared statements.
