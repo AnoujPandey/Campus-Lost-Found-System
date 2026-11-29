@@ -225,11 +225,11 @@ function claim_access_denied(
         }
 
         .logo {
-            background: #2563eb;
-            color: white;
-            padding: 14px;
-            border-radius: 10px;
-            font-weight: bold;
+            display: block;
+            width: 56px;
+            height: 56px;
+            flex-shrink: 0;
+            object-fit: contain;
         }
 
         .brand h2 {
@@ -321,7 +321,10 @@ function claim_access_denied(
 
 <header>
     <div class="brand">
-        <div class="logo">LF</div>
+        <img class="logo"
+             src="<?= $base ?>assets/branding/deu-logo.webp"
+             alt="Dong-Eui University logo"
+             width="56" height="56">
 
         <div>
             <h2>Campus Lost &amp; Found</h2>
