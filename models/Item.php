@@ -196,7 +196,7 @@ class Item
 
         try {
             $check = $this->db->prepare(
-                "SELECT 1 FROM items
+                "SELECT item_type FROM items
                  WHERE item_id = ? AND user_id = ? AND item_status = 'active'
                  FOR UPDATE"
             );
@@ -205,6 +205,8 @@ class Item
                 $this->db->rollBack();
                 return false;
             }
+
+            $isFoundReport = $check->fetchColumn() === 'found';
 
             $categoryId = item_resolve_choice($this->db, 'category', $data['category_id'], $data['custom_category'] ?? '');
             $locationId = item_resolve_choice($this->db, 'location', $data['location_id'], $data['custom_location'] ?? '');
@@ -216,7 +218,11 @@ class Item
                      item_name = :item_name,
                      description = :description,
                      date_lost_found = :date_lost_found,
-                     image_path = COALESCE(:image_path, image_path)
+                     image_path = COALESCE(:image_path, image_path),
+                     item_status = CASE
+                         WHEN item_type = 'found' THEN 'pending_verification'
+                         ELSE item_status
+                     END
                  WHERE item_id = :item_id
                    AND user_id = :user_id
                    AND item_status = 'active'"
@@ -231,6 +237,17 @@ class Item
                 ':item_id' => $itemId,
                 ':user_id' => $userId
             ]);
+
+            if ($isFoundReport) {
+                $log = new ActivityLog($this->db);
+                $log->create([
+                    'user_id' => $userId,
+                    'item_id' => $itemId,
+                    'action' => 'Found report updated; staff reverification required',
+                    'old_status' => 'active',
+                    'new_status' => 'pending_verification'
+                ]);
+            }
 
             $this->db->commit();
             return true;
