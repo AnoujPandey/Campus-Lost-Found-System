@@ -201,12 +201,13 @@ class Item
                  FOR UPDATE"
             );
             $check->execute([$itemId, $userId]);
-            if (!$check->fetchColumn()) {
+            $existingItemType = $check->fetchColumn();
+            if ($existingItemType === false) {
                 $this->db->rollBack();
                 return false;
             }
 
-            $isFoundReport = $check->fetchColumn() === 'found';
+            $isFoundReport = $existingItemType === 'found';
 
             $categoryId = item_resolve_choice($this->db, 'category', $data['category_id'], $data['custom_category'] ?? '');
             $locationId = item_resolve_choice($this->db, 'location', $data['location_id'], $data['custom_location'] ?? '');
