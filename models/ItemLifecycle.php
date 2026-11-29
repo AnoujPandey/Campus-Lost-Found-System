@@ -304,4 +304,57 @@ class ItemLifecycle
             throw $e;
         }
     }
+
+    // Record a completed, authorized donation of an expired found item.
+    public function markDonated(int $itemId, int $staffId): void
+    {
+        claim_actor($this->db, $staffId, true);
+
+        $this->db->beginTransaction();
+
+        try {
+            $item = $this->lockItem($itemId);
+
+            if (
+                $item['item_type'] !== 'found' ||
+                $item['item_status'] !== 'expired'
+            ) {
+                throw new DomainException(
+                    'Only expired found items can be marked as donated.'
+                );
+            }
+
+            $openClaims = claim_sql(
+                $this->db,
+                "SELECT claim_id FROM claims
+                 WHERE item_id = ?
+                   AND claim_status IN ('pending', 'approved')
+                 FOR UPDATE",
+                [$itemId]
+            )->fetchAll(PDO::FETCH_ASSOC);
+
+            if ($openClaims) {
+                throw new DomainException(
+                    'Resolve pending or approved claims before recording donation.'
+                );
+            }
+
+            $this->changeStatus(
+                $itemId,
+                $staffId,
+                'expired',
+                'donated',
+                'Expired found item marked as donated'
+            );
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
+    }
 }

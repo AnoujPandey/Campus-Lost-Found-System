@@ -10,6 +10,9 @@ $active = (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found
 $claimed = (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'claimed'")->fetchColumn();
 $overdue = (int) $pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'active' AND created_at <= NOW() - INTERVAL 30 DAY")->fetchColumn();
 
+$expired = (int) claim_sql($pdo, "SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'expired'")->fetchColumn();
+$donated = (int) claim_sql($pdo, "SELECT COUNT(*) FROM items WHERE item_type = 'found' AND item_status = 'donated'")->fetchColumn();
+
 claim_header('Staff dashboard', '../');
 ?>
 <p>Welcome, <?= claim_e($actor['full_name']) ?>.</p>
@@ -31,5 +34,11 @@ claim_header('Staff dashboard', '../');
     <h2>Overdue reports: <?= $overdue ?></h2>
     <a class="app-btn" href="items.php?status=overdue">Expiry review</a>
     <a class="app-btn app-btn-secondary" href="activity-logs.php">Activity logs</a>
+</section>
+<section class="claim-card">
+    <h2>Expired reports: <?= $expired ?></h2>
+    <p>Donated items: <?= $donated ?></p>
+    <a class="app-btn" href="items.php?status=expired">Donation review</a>
+    <a class="app-btn app-btn-secondary" href="items.php?status=donated">Donation history</a>
 </section>
 <?php claim_footer(); ?>
