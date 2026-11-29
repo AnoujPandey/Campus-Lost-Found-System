@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS items (
 
     item_status ENUM(
         'active',
+        'pending_verification',
         'claimed',
         'returned',
         'closed',
@@ -101,6 +102,10 @@ CREATE TABLE IF NOT EXISTS items (
 
     date_lost_found DATE NOT NULL,
     image_path VARCHAR(255),
+
+    received_by_staff_id INT NULL,
+    received_at DATETIME NULL,
+    storage_location VARCHAR(150) NULL,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
@@ -123,7 +128,11 @@ CREATE TABLE IF NOT EXISTS items (
 
     CONSTRAINT fk_items_locations
         FOREIGN KEY (location_id)
-        REFERENCES locations(location_id)
+        REFERENCES locations(location_id),
+
+    CONSTRAINT fk_items_received_by
+        FOREIGN KEY (received_by_staff_id)
+        REFERENCES users(user_id)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
