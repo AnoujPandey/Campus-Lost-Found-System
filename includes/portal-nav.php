@@ -31,7 +31,8 @@ function portal_nav_links(string $role): array
             return [
                 'Staff Dashboard' => 'staff/dashboard.php',
                 'Listings' => 'listings.php',
-                'Receive Found Item' => 'report-found.php',
+                'Verify Found Reports' => 'staff/verify-found.php',
+                'Receive Found Item' => 'staff/receive-found.php',
                 'Walk-in Claims' => 'staff/walk-in-claims.php',
                 'Manage Claims' => 'staff/claims.php',
                 'Returns & Expiry' => 'staff/items.php',
@@ -48,6 +49,8 @@ function portal_nav_links(string $role): array
                 'Manage Accounts' => 'admin/users.php',
                 'Browse Reports' => 'listings.php',
                 'Claims' => 'staff/claims.php',
+                'Verify Found Reports' => 'staff/verify-found.php',
+                'Receive Found Item' => 'staff/receive-found.php',
                 'Activity Logs' => 'staff/activity-logs.php',
                 'Profile' => 'profile.php'
             ];
