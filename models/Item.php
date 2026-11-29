@@ -196,18 +196,19 @@ class Item
 
         try {
             $check = $this->db->prepare(
-                "SELECT item_type FROM items
-                 WHERE item_id = ? AND user_id = ? AND item_status = 'active'
+                "SELECT item_type, item_status FROM items
+                 WHERE item_id = ? AND user_id = ? AND item_status IN ('active', 'pending_verification')
                  FOR UPDATE"
             );
             $check->execute([$itemId, $userId]);
-            $existingItemType = $check->fetchColumn();
-            if ($existingItemType === false) {
+            $existing = $check->fetch(PDO::FETCH_ASSOC);
+            if (!$existing) {
                 $this->db->rollBack();
                 return false;
             }
 
-            $isFoundReport = $existingItemType === 'found';
+            $isFoundReport = $existing['item_type'] === 'found';
+            $existingStatus = $existing['item_status'];
 
             $categoryId = item_resolve_choice($this->db, 'category', $data['category_id'], $data['custom_category'] ?? '');
             $locationId = item_resolve_choice($this->db, 'location', $data['location_id'], $data['custom_location'] ?? '');
@@ -221,13 +222,49 @@ class Item
                      date_lost_found = :date_lost_found,
                      image_path = COALESCE(:image_path, image_path),
                      item_status = CASE
-                         WHEN item_type = 'found' THEN 'pending_verification'
+                         WHEN item_type = 'found' AND item_status = 'active'
+                             THEN 'pending_verification'
                          ELSE item_status
                      END
                  WHERE item_id = :item_id
                    AND user_id = :user_id
                    AND item_status = 'active'"
             );
+            if ($isFoundReport && $existingStatus === 'active') {
+                // A changed verified report must be reviewed again.
+                release_item_matches(
+                    $this->db,
+                    $itemId,
+                    $userId,
+                    'found report update requiring reverification'
+                );
+
+                $pendingClaims = claim_sql(
+                    $this->db,
+                    "SELECT claim_id FROM claims
+                     WHERE item_id = ? AND claim_status = 'pending'
+                     FOR UPDATE",
+                    [$itemId]
+                )->fetchAll(PDO::FETCH_ASSOC);
+
+                foreach ($pendingClaims as $claim) {
+                    $claimId = (int) $claim['claim_id'];
+                    claim_sql(
+                        $this->db,
+                        "UPDATE claims SET claim_status = 'cancelled'
+                         WHERE claim_id = ? AND claim_status = 'pending'",
+                        [$claimId]
+                    );
+                    (new ActivityLog($this->db))->create([
+                        'user_id' => $userId,
+                        'item_id' => $itemId,
+                        'action' => 'Claim #' . $claimId . ' cancelled due to found report update',
+                        'old_status' => 'pending',
+                        'new_status' => 'cancelled'
+                    ]);
+                }
+            }
+
             $stmt->execute([
                 ':category_id' => $categoryId,
                 ':location_id' => $locationId,
@@ -240,13 +277,16 @@ class Item
             ]);
 
             if ($isFoundReport) {
-                $log = new ActivityLog($this->db);
-                $log->create([
+                (new ActivityLog($this->db))->create([
                     'user_id' => $userId,
                     'item_id' => $itemId,
-                    'action' => 'Found report updated; staff reverification required',
-                    'old_status' => 'active',
-                    'new_status' => 'pending_verification'
+                    'action' => $existingStatus === 'active'
+                        ? 'Found report updated; staff reverification required'
+                        : 'Pending found report updated by owner',
+                    'old_status' => $existingStatus,
+                    'new_status' => $existingStatus === 'active'
+                        ? 'pending_verification'
+                        : 'pending_verification'
                 ]);
             }
 
@@ -274,7 +314,7 @@ class Item
                  FROM items
                  WHERE item_id = ?
                    AND user_id = ?
-                   AND item_status = 'active'
+                   AND item_status IN ('active', 'pending_verification')
                  FOR UPDATE",
                 [$itemId, $userId]
             )->fetch(PDO::FETCH_ASSOC);
@@ -336,8 +376,8 @@ class Item
                  SET item_status = 'closed'
                  WHERE item_id = ?
                    AND user_id = ?
-                   AND item_status = 'active'",
-                [$itemId, $userId]
+                   AND item_status = ?",
+                [$itemId, $userId, $item['item_status']]
             );
 
             if ($stmt->rowCount() !== 1) {
@@ -351,7 +391,7 @@ class Item
                 'user_id' => $userId,
                 'item_id' => $itemId,
                 'action' => 'Item report closed by owner',
-                'old_status' => 'active',
+                'old_status' => $item['item_status'],
                 'new_status' => 'closed'
             ]);
 
