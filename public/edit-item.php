@@ -48,6 +48,8 @@ $values = [
     'description' => $item['description'],
     'category_id' => $item['category_id'],
     'location_id' => $item['location_id'],
+    'custom_category' => $item['custom_category'] ?? '',
+    'custom_location' => $item['custom_location'] ?? '',
     'date_lost_found' => $item['date_lost_found']
 ];
 
@@ -73,7 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     foreach (array_keys($values) as $field) {
 
-        if (!isset($_POST[$field]) || !is_string($_POST[$field])) {
+        if (in_array($field, ['custom_category', 'custom_location'], true) && !isset($_POST[$field])) {
+            $values[$field] = '';
+        } elseif (!isset($_POST[$field]) || !is_string($_POST[$field])) {
 
             $validInput = false;
 
@@ -100,15 +104,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $description = $values['description'];
 
-        $categoryId = filter_var(
-            $values['category_id'],
-            FILTER_VALIDATE_INT
-        );
-
-        $locationId = filter_var(
-            $values['location_id'],
-            FILTER_VALIDATE_INT
-        );
+        $categoryId = $values['category_id'];
+        $locationId = $values['location_id'];
 
         $date = $values['date_lost_found'];
 
@@ -135,8 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Enter a valid description (maximum 5000 characters).';
 
         } elseif (
-            !$categoryId || $categoryId < 1 ||
-            !$locationId || $locationId < 1
+            $categoryId === '' || $locationId === ''
         ) {
 
             $error = 'Choose a valid category and location.';
@@ -151,67 +147,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             try {
 
-                // Verify selected category
-                $stmt = $pdo->prepare(
-                    'SELECT 1 FROM categories WHERE category_id = ?'
+                // Upload replacement image if provided
+                if (
+                    isset($_FILES['image']) &&
+                    ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE)
+                        !== UPLOAD_ERR_NO_FILE
+                ) {
+
+                    $imagePath = uploadItemImage($_FILES['image']);
+
+                }
+
+                // Update report
+                $saved = $model->updateOwned(
+                    (int) $id,
+                    (int) $user['user_id'],
+                    [
+                        'category_id' => $categoryId,
+                        'location_id' => $locationId,
+                        'custom_category' => $values['custom_category'],
+                        'custom_location' => $values['custom_location'],
+                        'item_name' => $name,
+                        'description' => $description,
+                        'date_lost_found' => $date,
+                        'image_path' => $imagePath
+                    ]
                 );
 
-                $stmt->execute([$categoryId]);
+                if (!$saved) {
 
-                $categoryExists = $stmt->fetchColumn();
-
-                // Verify selected location
-                $stmt = $pdo->prepare(
-                    'SELECT 1 FROM locations WHERE location_id = ?'
-                );
-
-                $stmt->execute([$locationId]);
-
-                $locationExists = $stmt->fetchColumn();
-
-                if (!$categoryExists || !$locationExists) {
-
-                    $error = 'Choose a valid category and location.';
-
-                } else {
-
-                    // Upload replacement image if provided
-                    if (
-                        isset($_FILES['image']) &&
-                        ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE)
-                            !== UPLOAD_ERR_NO_FILE
-                    ) {
-
-                        $imagePath = uploadItemImage($_FILES['image']);
-
-                    }
-
-                    // Update report
-                    $saved = $model->updateOwned(
-                        (int) $id,
-                        (int) $user['user_id'],
-                        [
-                            'category_id' => $categoryId,
-                            'location_id' => $locationId,
-                            'item_name' => $name,
-                            'description' => $description,
-                            'date_lost_found' => $date,
-                            'image_path' => $imagePath
-                        ]
+                    throw new RuntimeException(
+                        'The report is no longer editable.'
                     );
 
-                    if (!$saved) {
-
-                        throw new RuntimeException(
-                            'The report is no longer editable.'
-                        );
-
-                    }
-
-                    // Return to item details
-                    header('Location: item-detail.php?id=' . (int) $id);
-                    exit;
                 }
+
+                // Return to item details
+                header('Location: item-detail.php?id=' . (int) $id);
+                exit;
 
             } catch (Throwable $e) {
 
@@ -235,7 +208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 error_log('Item update failed: ' . $e->getMessage());
 
-                $error = 'The report could not be updated. Please try again.';
+                $error = claim_error($e);
             }
         }
     }
@@ -283,7 +256,7 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
     <link rel="stylesheet" href="assets/css/forms.css">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=2">
 
     <style>
 
@@ -502,7 +475,7 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <div class="app-brand">
 
-                <div class="app-logo">LF</div>
+                <img class="app-logo" src="assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
 
@@ -689,31 +662,7 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                             </label>
 
-                            <select
-                                id="category_id"
-                                name="category_id"
-                                required
-                            >
-
-                                <option value="">Select category</option>
-
-                                <?php foreach ($categories as $category): ?>
-
-                                    <option
-                                        value="<?= (int) $category['category_id'] ?>"
-
-                                        <?= (string) $category['category_id'] ===
-                                            (string) $values['category_id']
-                                            ? 'selected' : '' ?>
-                                    >
-
-                                        <?= edit_e($category['category_name']) ?>
-
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
+                            <?php item_choice_field('category_id', 'category', $categories, (string) $values['category_id'], (string) $values['custom_category']); ?>
 
                         </div>
 
@@ -787,31 +736,7 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                             </label>
 
-                            <select
-                                id="location_id"
-                                name="location_id"
-                                required
-                            >
-
-                                <option value="">Select location</option>
-
-                                <?php foreach ($locations as $location): ?>
-
-                                    <option
-                                        value="<?= (int) $location['location_id'] ?>"
-
-                                        <?= (string) $location['location_id'] ===
-                                            (string) $values['location_id']
-                                            ? 'selected' : '' ?>
-                                    >
-
-                                        <?= edit_e($location['location_name']) ?>
-
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
+                            <?php item_choice_field('location_id', 'location', $locations, (string) $values['location_id'], (string) $values['custom_location']); ?>
 
                         </div>
 
@@ -1000,5 +925,6 @@ $locations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 </script>
 
+<script src="assets/js/item-options.js"></script>
 </body>
 </html>

@@ -19,8 +19,10 @@ if (!is_string($filename)) {
 $demoImages = [
     'backpack.jpeg',
     'earbuds.jpeg',
+    'id.jpeg',
     'keys.jpeg',
-    'phone.jpeg'
+    'phone.jpeg',
+    'wallet.jpeg'
 ];
 
 // Determine the image location

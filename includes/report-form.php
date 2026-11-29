@@ -1,9 +1,36 @@
 <?php
 
+require_once __DIR__ . '/portal-nav.php';
+require_once __DIR__ . '/item-options.php';
+
+// Campus Lost & Found System
+// Shared Lost and Found Report Form
+
 $isFound = $itemType === 'found';
 $typeLabel = $isFound ? 'Found' : 'Lost';
+
 $viewer = current_user();
 
+$reportRole = (string) ($reportActor['role_name'] ?? '');
+
+// Determine current page
+$currentPage = $isFound
+    ? 'report-found.php'
+    : 'report-lost.php';
+
+// Determine return destination
+$dashboard = $viewer
+    ? auth_dashboard($viewer['role'])
+    : 'listings.php';
+
+$dashboardLabel = match ($viewer['role'] ?? 'guest') {
+    'admin' => 'Back to Admin Dashboard',
+    'staff' => 'Back to Staff Portal',
+    default => 'Back to listings'
+};
+
+
+// Prevent XSS
 function report_e($value): string
 {
     return htmlspecialchars(
@@ -12,6 +39,7 @@ function report_e($value): string
         'UTF-8'
     );
 }
+
 
 // Preserve entered values when validation fails
 function report_old(string $field): string
@@ -33,12 +61,14 @@ function report_old(string $field): string
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
 
-    <title>Report <?= $typeLabel ?> Item | Campus Lost &amp; Found</title>
+    <title>
+        Report <?= $typeLabel ?> Item | Campus Lost &amp; Found
+    </title>
 
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
     <link rel="stylesheet" href="assets/css/forms.css">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=2">
 
     <style>
 
@@ -205,6 +235,7 @@ function report_old(string $field): string
 
 <body class="app-page">
 
+
 <!-- ================= HEADER ================= -->
 
 <header class="app-header">
@@ -213,28 +244,43 @@ function report_old(string $field): string
 
         <div class="app-header-inner">
 
-            <div class="app-brand">
 
-                <div class="app-logo">LF</div>
+            <!-- University branding -->
+
+            <a class="app-brand"
+               href="<?= report_e($dashboard) ?>"
+               style="text-decoration:none;color:inherit;">
+
+                <img class="app-logo" src="assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
+
                     <h1>Campus Lost &amp; Found</h1>
+
                     <p>Dong-Eui University</p>
+
                 </div>
 
-            </div>
+            </a>
+
+
+            <!-- User account controls -->
 
             <div class="app-user">
 
                 <?php if ($viewer): ?>
 
                     <span>
+
                         <?= report_e($viewer['full_name']) ?>
+
                     </span>
 
                     <a href="profile.php"
                        class="app-btn app-btn-secondary">
+
                         My Profile
+
                     </a>
 
                     <form method="post" action="logout.php">
@@ -243,10 +289,28 @@ function report_old(string $field): string
 
                         <button type="submit"
                                 class="app-btn app-btn-secondary">
+
                             Log out
+
                         </button>
 
                     </form>
+
+                <?php else: ?>
+
+                    <a href="login.php"
+                       class="app-btn app-btn-secondary">
+
+                        Log in
+
+                    </a>
+
+                    <a href="register.php"
+                       class="app-btn">
+
+                        Register
+
+                    </a>
 
                 <?php endif; ?>
 
@@ -254,43 +318,16 @@ function report_old(string $field): string
 
         </div>
 
-        <nav class="app-nav" aria-label="Main navigation">
 
-            <a href="listings.php">All Items</a>
+        <!-- ================= COMMON ROLE-BASED NAVIGATION ================= -->
 
-            <a href="listings.php?type=lost">Lost Items</a>
-
-            <a href="listings.php?type=found">Found Items</a>
-
-            <?php if ($reportActor['role_name'] === 'user'): ?>
-<a href="my-claims.php">My Claims</a>
-<?php endif; ?>
-
-            <?php if ($reportActor['role_name'] === 'user'): ?>
-<a href="report-lost.php"
-               class="<?= !$isFound ? 'active' : '' ?>">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="report-found.php"
-               class="<?= $isFound ? 'active' : '' ?>">
-                + Report Found
-            </a>
-
-        </nav>
-<?php if (in_array($reportActor['role_name'], ['staff', 'admin'], true)): ?>
-    <nav class="app-nav" aria-label="Staff management">
-        <a href="staff/claims.php">Staff Claims</a>
-        <a href="staff/items.php">Returns &amp; Expiry</a>
-        <a href="staff/activity-logs.php">Activity Logs</a>
-    </nav>
-<?php endif; ?>
+        <?php render_portal_nav('', $currentPage); ?>
 
 
     </div>
 
 </header>
+
 
 <!-- ================= MAIN CONTENT ================= -->
 
@@ -298,9 +335,18 @@ function report_old(string $field): string
 
     <div class="report-wrapper">
 
-        <a href="listings.php" class="report-back">
-            &larr; Back to listings
+
+        <!-- Back to appropriate dashboard -->
+
+        <a href="<?= report_e($dashboard) ?>"
+           class="report-back">
+
+            &larr; <?= report_e($dashboardLabel) ?>
+
         </a>
+
+
+        <!-- Report introduction -->
 
         <div class="report-intro">
 
@@ -309,52 +355,72 @@ function report_old(string $field): string
                 <span class="app-badge app-badge-<?=
                     $isFound ? 'found' : 'lost'
                 ?>">
+
                     <?= $typeLabel ?> Item Report
+
                 </span>
 
             </div>
 
             <h2 style="margin-top: 12px;">
+
                 Report a <?= strtolower($typeLabel) ?> item
+
             </h2>
 
             <?php if ($isFound): ?>
 
                 <p>
+
                     Found something on campus? Provide its details
                     to help return it to its owner.
+
                 </p>
 
             <?php else: ?>
 
                 <p>
+
                     Describe your missing belongings so other
                     students and campus staff can help find them.
+
                 </p>
 
             <?php endif; ?>
 
         </div>
 
+
+        <!-- ================= REPORT FORM ================= -->
+
         <section class="app-panel">
 
             <div class="report-notice">
+
                 You are submitting this report using your
                 signed-in campus account.
+
             </div>
+
+
+            <!-- Display form validation errors -->
 
             <?php if ($formError !== ''): ?>
 
                 <div class="report-error" role="alert">
+
                     <?= report_e($formError) ?>
+
                 </div>
 
             <?php endif; ?>
+
 
             <form method="post"
                   enctype="multipart/form-data">
 
                 <?= csrf_field() ?>
+
 
                 <!-- ================= ITEM INFORMATION ================= -->
 
@@ -364,11 +430,16 @@ function report_old(string $field): string
 
                     <div class="report-grid">
 
+
+                        <!-- Item name -->
+
                         <div class="report-field">
 
                             <label for="item-name">
+
                                 Item name
                                 <span class="required">*</span>
+
                             </label>
 
                             <input
@@ -387,46 +458,32 @@ function report_old(string $field): string
 
                         </div>
 
+
+                        <!-- Category -->
+
                         <div class="report-field">
 
                             <label for="category">
+
                                 Category
                                 <span class="required">*</span>
+
                             </label>
 
-                            <select id="category"
-                                    name="category_id"
-                                    required>
-
-                                <option value="">
-                                    Select a category
-                                </option>
-
-                                <?php foreach ($categories as $category): ?>
-
-                                    <option
-                                        value="<?= (int) $category['category_id'] ?>"
-
-                                        <?= report_old('category_id') ===
-                                            (string) $category['category_id']
-                                            ? 'selected' : '' ?>
-                                    >
-                                        <?= report_e(
-                                            $category['category_name']
-                                        ) ?>
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
+                            <?php item_choice_field('category', 'category', $categories, report_old('category_id'), report_old('custom_category')); ?>
 
                         </div>
+
+
+                        <!-- Description -->
 
                         <div class="report-field report-full">
 
                             <label for="description">
+
                                 Description
                                 <span class="required">*</span>
+
                             </label>
 
                             <textarea
@@ -439,8 +496,10 @@ function report_old(string $field): string
                             ><?= report_e(report_old('description')) ?></textarea>
 
                             <small>
+
                                 Do not include passwords, private ID
                                 numbers or other sensitive information.
+
                             </small>
 
                         </div>
@@ -448,6 +507,7 @@ function report_old(string $field): string
                     </div>
 
                 </section>
+
 
                 <!-- ================= LOCATION AND DATE ================= -->
 
@@ -457,11 +517,17 @@ function report_old(string $field): string
 
                     <div class="report-grid">
 
+
+                        <!-- Date -->
+
                         <div class="report-field">
 
                             <label for="item-date">
+
                                 Date <?= strtolower($typeLabel) ?>
+
                                 <span class="required">*</span>
+
                             </label>
 
                             <input
@@ -477,6 +543,9 @@ function report_old(string $field): string
 
                         </div>
 
+
+                        <!-- Campus location -->
+
                         <div class="report-field">
 
                             <label for="location">
@@ -489,37 +558,14 @@ function report_old(string $field): string
 
                             </label>
 
-                            <select id="location"
-                                    name="location_id"
-                                    required>
-
-                                <option value="">
-                                    Select campus location
-                                </option>
-
-                                <?php foreach ($locations as $location): ?>
-
-                                    <option
-                                        value="<?= (int) $location['location_id'] ?>"
-
-                                        <?= report_old('location_id') ===
-                                            (string) $location['location_id']
-                                            ? 'selected' : '' ?>
-                                    >
-                                        <?= report_e(
-                                            $location['location_name']
-                                        ) ?>
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
+                            <?php item_choice_field('location', 'location', $locations, report_old('location_id'), report_old('custom_location')); ?>
 
                         </div>
 
                     </div>
 
                 </section>
+
 
                 <!-- ================= IMAGE UPLOAD ================= -->
 
@@ -530,12 +576,16 @@ function report_old(string $field): string
                     <div class="report-upload">
 
                         <label for="image">
+
                             Upload a photograph
+
                         </label>
 
                         <p>
+
                             A clear photograph can help identify
                             the item more easily.
+
                         </p>
 
                         <input
@@ -546,19 +596,26 @@ function report_old(string $field): string
                         >
 
                         <p>
+
                             <small>
+
                                 Optional &middot; JPG, PNG or WEBP
                                 &middot; Maximum 5MB
+
                             </small>
+
                         </p>
 
                         <small>
+
                             Cover personal information before uploading.
+
                         </small>
 
                     </div>
 
                 </section>
+
 
                 <!-- ================= CONFIRMATION ================= -->
 
@@ -594,20 +651,20 @@ function report_old(string $field): string
 
                 </div>
 
-                <!-- ================= SUBMIT ================= -->
+
+                <!-- ================= SUBMIT BUTTONS ================= -->
 
                 <div class="report-actions">
 
-                    <a href="<?= $isFound
-                        ? 'report-found.php'
-                        : 'report-lost.php' ?>"
+                    <a href="<?= report_e($currentPage) ?>"
                        class="app-btn app-btn-secondary">
 
                         Clear Form
 
                     </a>
 
-                    <button type="submit" class="app-btn">
+                    <button type="submit"
+                            class="app-btn">
 
                         Submit <?= $typeLabel ?> Report
 
@@ -623,12 +680,17 @@ function report_old(string $field): string
 
 </main>
 
+
+<!-- ================= FOOTER ================= -->
+
 <footer class="app-footer">
 
     &copy; <?= date('Y') ?> Campus Lost &amp; Found
+
     &middot; Dong-Eui University
 
 </footer>
 
+<script src="assets/js/item-options.js"></script>
 </body>
 </html>

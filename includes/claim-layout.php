@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/claim-access.php';
+require_once __DIR__ . '/portal-nav.php';
 
 // =========================================
 // Shared Claims Header
@@ -12,45 +13,41 @@ function claim_header(
     string $title,
     string $prefix = ''
 ): void {
+
     $message = claim_take_flash();
     $viewer = current_user();
     $base = claim_e($prefix);
 
-    global $pdo;
+    // Determine the current page
+    $scriptPath = str_replace(
+        '\\',
+        '/',
+        $_SERVER['SCRIPT_NAME'] ?? ''
+    );
 
-    $isStaff = false;
-    $isStudent = false;
+    $currentPage = basename($scriptPath);
+    $directory = basename(dirname($scriptPath));
 
-    if ($viewer) {
-        try {
-            $navActor = claim_actor(
-                $pdo,
-                (int) $viewer['user_id']
-            );
+    if (in_array($directory, ['staff', 'admin'], true)) {
 
-            $isStaff = in_array(
-                $navActor['role_name'],
-                ['staff', 'admin'],
-                true
-            );
-
-            $isStudent =
-                $navActor['role_name'] === 'user';
-
-        } catch (DomainException $e) {
-            $viewer = null;
-        }
+        $currentPage = $directory . '/' . $currentPage;
     }
+
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+
     <meta charset="UTF-8">
+
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
 
-    <title><?= claim_e($title) ?> | Campus Lost &amp; Found</title>
+    <title>
+        <?= claim_e($title) ?> | Campus Lost &amp; Found
+    </title>
 
     <link rel="stylesheet"
           href="<?= $base ?>assets/css/style.css">
@@ -62,9 +59,10 @@ function claim_header(
           href="<?= $base ?>assets/css/forms.css">
 
     <link rel="stylesheet"
-          href="<?= $base ?>assets/css/app.css">
+          href="<?= $base ?>assets/css/app.css?v=2">
 
     <style>
+
         .claim-container {
             width: 100%;
             max-width: 1000px;
@@ -163,48 +161,11 @@ function claim_header(
             cursor: pointer;
         }
 
-        /* Staff navigation */
-
-        .claim-staff-nav {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            padding: 12px 0;
-            border-top: 1px solid #e2e8f0;
-        }
-
-        .claim-staff-label {
-            color: #64748b;
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-right: 6px;
-        }
-
-        .claim-staff-nav a {
-            display: inline-block;
-            padding: 8px 12px;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            background: #f8fafc;
-            color: #334155;
-            text-decoration: none;
-            font-size: 12px;
-            font-weight: 600;
-            transition: background 0.2s, color 0.2s;
-        }
-
-        .claim-staff-nav a:hover {
-            background: #eff6ff;
-            color: #2563eb;
-            border-color: #bfdbfe;
-        }
 
         /* Responsive layout */
 
         @media (max-width: 600px) {
+
             .claim-container {
                 padding: 20px 16px;
             }
@@ -221,45 +182,42 @@ function claim_header(
                 width: 100%;
             }
 
-            .claim-staff-nav {
-                gap: 8px;
-            }
-
-            .claim-staff-label {
-                width: 100%;
-                margin-bottom: 4px;
-            }
-
-            .claim-staff-nav a {
-                flex: 1;
-                text-align: center;
-                white-space: nowrap;
-            }
         }
+
     </style>
+
 </head>
 
 <body class="app-page">
+
 
 <!-- =========================================
      APPLICATION HEADER
      ========================================= -->
 
 <header class="app-header">
+
     <div class="app-container">
 
         <div class="app-header-inner">
 
+
             <!-- Application branding -->
 
             <div class="app-brand">
-                <div class="app-logo">LF</div>
+
+                <img class="app-logo" src="<?= $base ?>assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
+
                     <h1>Campus Lost &amp; Found</h1>
+
                     <p>Dong-Eui University</p>
+
                 </div>
+
             </div>
+
 
             <!-- User account controls -->
 
@@ -267,14 +225,26 @@ function claim_header(
 
                 <?php if ($viewer): ?>
 
+                    <!-- Current user name -->
+
                     <span>
+
                         <?= claim_e($viewer['full_name']) ?>
+
                     </span>
+
+
+                    <!-- Profile button -->
 
                     <a href="<?= $base ?>profile.php"
                        class="app-btn app-btn-secondary">
+
                         My Profile
+
                     </a>
+
+
+                    <!-- Secure logout -->
 
                     <form method="post"
                           action="<?= $base ?>logout.php">
@@ -283,111 +253,60 @@ function claim_header(
 
                         <button type="submit"
                                 class="app-btn app-btn-secondary">
+
                             Log out
+
                         </button>
+
                     </form>
+
 
                 <?php else: ?>
 
+
+                    <!-- Guest login -->
+
                     <a href="<?= $base ?>login.php"
                        class="app-btn app-btn-secondary">
+
                         Log in
+
                     </a>
+
+
+                    <!-- Guest registration -->
 
                     <a href="<?= $base ?>register.php"
                        class="app-btn">
+
                         Register
+
                     </a>
 
                 <?php endif; ?>
 
             </div>
+
         </div>
 
-        <!-- Main navigation -->
 
-        <nav class="app-nav" aria-label="Main navigation">
+        <!-- =========================================
+             COMMON ROLE-BASED NAVIGATION
+             ========================================= -->
 
-            <a href="<?= $base ?>listings.php">
-                All Items
-            </a>
+        <?php
 
-            <a href="<?= $base ?>listings.php?type=lost">
-                Lost Items
-            </a>
+        render_portal_nav(
+            $prefix,
+            $currentPage
+        );
 
-            <a href="<?= $base ?>listings.php?type=found">
-                Found Items
-            </a>
-
-            <?php if ($viewer): ?>
-                <?php if ($isStudent): ?>
-<a href="<?= $base ?>my-claims.php">
-                    My Claims
-                </a>
-<?php endif; ?>
-            <?php endif; ?>
-
-            <?php if (!$viewer || $isStudent): ?>
-<a href="<?= $base ?>report-lost.php">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="<?= $base ?>report-found.php"
-               class="app-nav-primary">
-                + Report Found
-            </a>
-
-        </nav>
-
-        <!-- Staff management navigation -->
-
-        <?php if ($isStaff): ?>
-
-            <nav class="claim-staff-nav"
-                 aria-label="Staff management navigation">
-
-                <span class="claim-staff-label">
-                    Staff Management
-                </span>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/claims.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/claims.php">
-                        Staff Claims
-                    </a>
-
-                <?php endif; ?>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/items.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/items.php">
-                        Returns &amp; Expiry
-                    </a>
-
-                <?php endif; ?>
-
-                <?php if (
-                    is_file(__DIR__ . '/../public/staff/activity-logs.php')
-                ): ?>
-
-                    <a href="<?= $base ?>staff/activity-logs.php">
-                        Activity Logs
-                    </a>
-
-                <?php endif; ?>
-
-            </nav>
-
-        <?php endif; ?>
+        ?>
 
     </div>
+
 </header>
+
 
 <!-- =========================================
      MAIN CONTENT
@@ -396,21 +315,27 @@ function claim_header(
 <main class="claim-container app-main">
 
     <div class="claim-page-title">
+
         <h2><?= claim_e($title) ?></h2>
+
     </div>
+
 
     <!-- Success notification -->
 
     <?php if ($message !== ''): ?>
 
         <div class="claim-message" role="status">
+
             <?= claim_e($message) ?>
+
         </div>
 
     <?php endif; ?>
 
 <?php
 }
+
 
 // =========================================
 // Shared Claims Footer
@@ -423,8 +348,11 @@ function claim_footer(): void
 </main>
 
 <footer class="app-footer">
+
     &copy; <?= date('Y') ?> Campus Lost &amp; Found
+
     &middot; Dong-Eui University
+
 </footer>
 
 </body>

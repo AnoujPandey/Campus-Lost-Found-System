@@ -5,22 +5,21 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/Item.php';
 require_once __DIR__ . '/../includes/claim-access.php';
+require_once __DIR__ . '/../includes/portal-nav.php';
 
 $viewer = current_user();
 $itemModel = new Item($pdo);
 
 // Verify account and role
 $isStaff = false;
+$viewerRole = '';
 
 if ($viewer) {
     try {
         $actor = claim_actor($pdo, (int) $viewer['user_id']);
 
-        $isStaff = in_array(
-            $actor['role_name'],
-            ['staff', 'admin'],
-            true
-        );
+        $viewerRole = (string) $actor['role_name'];
+        $isStaff = $viewerRole === 'staff';
     } catch (DomainException $e) {
         $viewer = null;
     }
@@ -80,7 +79,7 @@ $message = claim_take_flash();
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/layout.css">
     <link rel="stylesheet" href="assets/css/forms.css">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=2">
 
     <style>
         .listing-staff-nav {
@@ -150,7 +149,7 @@ $message = claim_take_flash();
 
         <div class="app-header-inner">
             <div class="app-brand">
-                <div class="app-logo">LF</div>
+                <img class="app-logo" src="assets/branding/deu-logo.webp" alt="Dong-Eui University logo" width="56" height="56">
 
                 <div>
                     <h1>Campus Lost &amp; Found</h1>
@@ -195,78 +194,8 @@ $message = claim_take_flash();
             </div>
         </div>
 
-        <!-- Main navigation -->
-
-        <nav class="app-nav" aria-label="Main navigation">
-
-            <a href="listings.php"
-               class="<?= $filters['type'] === '' ? 'active' : '' ?>">
-                All Items
-            </a>
-
-            <a href="listings.php?type=lost"
-               class="<?= $filters['type'] === 'lost' ? 'active' : '' ?>">
-                Lost Items
-            </a>
-
-            <a href="listings.php?type=found"
-               class="<?= $filters['type'] === 'found' ? 'active' : '' ?>">
-                Found Items
-            </a>
-
-            <?php if ($viewer): ?>
-                <?php if ($viewer && ($actor['role_name'] ?? '') === 'user'): ?>
-<a href="my-claims.php">
-                    My Claims
-                </a>
-<?php endif; ?>
-            <?php endif; ?>
-
-            <?php if (!$viewer || ($actor['role_name'] ?? '') === 'user'): ?>
-<a href="report-lost.php">
-                + Report Lost
-            </a>
-<?php endif; ?>
-
-            <a href="report-found.php" class="app-nav-primary">
-                + Report Found
-            </a>
-
-        </nav>
-
-        <!-- Staff management navigation -->
-
-        <?php if ($isStaff): ?>
-
-            <nav class="listing-staff-nav"
-                 aria-label="Staff management navigation">
-
-                <span class="listing-staff-label">
-                    Staff Management
-                </span>
-
-                <?php if (is_file(__DIR__ . '/staff/claims.php')): ?>
-                    <a href="staff/claims.php">
-                        Staff Claims
-                    </a>
-                <?php endif; ?>
-
-                <?php if (is_file(__DIR__ . '/staff/items.php')): ?>
-                    <a href="staff/items.php">
-                        Returns &amp; Expiry
-                    </a>
-                <?php endif; ?>
-
-                <?php if (is_file(__DIR__ . '/staff/activity-logs.php')): ?>
-                    <a href="staff/activity-logs.php">
-                        Activity Logs
-                    </a>
-                <?php endif; ?>
-
-            </nav>
-
-        <?php endif; ?>
-
+        <!-- Shared navigation used across all pages -->
+        <?php render_portal_nav('', 'listings.php'); ?>
     </div>
 </header>
 

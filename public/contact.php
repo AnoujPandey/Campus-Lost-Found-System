@@ -1,52 +1,98 @@
 <?php
-session_start();
+declare(strict_types=1);
 
-// Connect to the shared database file (update path if your team uses config/db.php)
-require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 
-// Load Kabiraj's CSRF helper if it exists; otherwise generate a fallback token so this page works standalone
-if (file_exists(__DIR__ . '/../includes/csrf.php')) {
-    require_once __DIR__ . '/../includes/csrf.php';
-}
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+start_auth_session();
 
 $success = '';
-$error   = '';
+$error = '';
+$userId = null;
+$defaultName = '';
+$defaultEmail = '';
 
-// If the user is already logged in, grab their ID, name, and email to pre-fill the form
-$user_id       = $_SESSION['user_id'] ?? null;
-$default_name  = $_SESSION['user_name'] ?? '';
-$default_email = $_SESSION['user_email'] ?? '';
+if (isset($_SESSION['user_id'])) {
+    // Do not trust identity fields stored in a browser form or stale session.
+    $account = $pdo->prepare(
+        'SELECT user_id, full_name, email FROM users WHERE user_id = ? AND is_active = 1'
+    );
+    $account->execute([(int) $_SESSION['user_id']]);
+    $currentAccount = $account->fetch(PDO::FETCH_ASSOC);
+
+    if ($currentAccount) {
+        $userId = (int) $currentAccount['user_id'];
+        $defaultName = (string) $currentAccount['full_name'];
+        $defaultEmail = (string) $currentAccount['email'];
+        $_SESSION['full_name'] = $defaultName;
+        $_SESSION['email'] = $defaultEmail;
+    } else {
+        logout_user();
+        start_auth_session();
+    }
+}
+
+$name = $defaultName;
+$email = $defaultEmail;
+$subject = '';
+$message = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $token   = $_POST['csrf_token'] ?? '';
-    $name    = trim($_POST['sender_name'] ?? '');
-    $email   = trim($_POST['sender_email'] ?? '');
-    $subject = trim($_POST['subject'] ?? '');
-    $message = trim($_POST['message'] ?? '');
-
-    // hash_equals() safely compares the submitted token with the session token to prevent timing/CSRF attacks
-    if (!hash_equals($_SESSION['csrf_token'], $token)) {
-        $error = "Invalid security token. Please refresh and try again.";
-    } elseif ($name === '' || $email === '' || $subject === '' || $message === '') {
-        $error = "Please fill in all required fields.";
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = "Please enter a valid email address.";
-    } else {
-        // Prepared statement prevents SQL injection; "issss" = 1 integer ($user_id) + 4 strings
-        $stmt = $conn->prepare(
-            "INSERT INTO contact_messages (user_id, sender_name, sender_email, subject, message) VALUES (?, ?, ?, ?, ?)"
-        );
-        $stmt->bind_param("issss", $user_id, $name, $email, $subject, $message);
-
-        if ($stmt->execute()) {
-            $success = "Your message has been sent to Campus Administration. We will get back to you soon.";
-        } else {
-            $error = "Could not send message. Please try again later.";
+    $fieldsAreStrings = true;
+    foreach (['name', 'email', 'subject', 'message'] as $field) {
+        if (isset($_POST[$field]) && !is_string($_POST[$field])) {
+            $fieldsAreStrings = false;
+            break;
         }
-        $stmt->close();
+    }
+
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
+        $error = 'Your session security token is invalid. Refresh the page and try again.';
+    } elseif (!$fieldsAreStrings) {
+        http_response_code(400);
+        $error = 'Invalid form data.';
+    } else {
+        $submittedName = trim((string) ($_POST['name'] ?? ''));
+        $submittedEmail = trim((string) ($_POST['email'] ?? ''));
+        $name = $userId !== null ? $defaultName : $submittedName;
+        $email = $userId !== null ? $defaultEmail : $submittedEmail;
+        $subject = trim((string) ($_POST['subject'] ?? ''));
+        $message = trim((string) ($_POST['message'] ?? ''));
+
+        if ($name === '' || $email === '' || $subject === '' || $message === '') {
+            $error = 'Please complete every field.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = 'Please enter a valid email address.';
+        } elseif (
+            mb_strlen($name) > 100 ||
+            mb_strlen($email) > 150 ||
+            mb_strlen($subject) > 200 ||
+            mb_strlen($message) > 4000
+        ) {
+            $error = 'Name, email, subject, or message exceeds the allowed length.';
+        } else {
+            try {
+                $statement = $pdo->prepare(
+                    'INSERT INTO contact_messages (user_id, name, email, subject, message)
+                     VALUES (:user_id, :name, :email, :subject, :message)'
+                );
+                $statement->execute([
+                    'user_id' => $userId,
+                    'name' => $name,
+                    'email' => $email,
+                    'subject' => $subject,
+                    'message' => $message
+                ]);
+
+                $success = 'Your message has been sent to Campus Administration.';
+                $subject = '';
+                $message = '';
+            } catch (PDOException $e) {
+                error_log((string) $e);
+                $error = 'Your message could not be sent right now. Please try again.';
+            }
+        }
     }
 }
 
@@ -56,37 +102,41 @@ require_once __DIR__ . '/../includes/header.php';
 <h2>Contact Campus Administration</h2>
 <p>Have a question about a lost item, claim verification, or account issue? Send us a message below.</p>
 
-<?php if ($success): ?>
-    <!-- htmlspecialchars() prevents XSS attacks by escaping HTML characters -->
-    <div class="alert-success"><?= htmlspecialchars($success) ?></div>
+<?php if ($success !== ''): ?>
+    <div class="alert-success"><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></div>
 <?php endif; ?>
 
-<?php if ($error): ?>
-    <div class="alert-error"><?= htmlspecialchars($error) ?></div>
+<?php if ($error !== ''): ?>
+    <div class="alert-error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
 <?php endif; ?>
 
 <form method="POST" action="">
-    <!-- Hidden CSRF token sent with the form to verify the request came from this site -->
-    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+    <?= csrf_field() ?>
 
     <div class="form-group">
-        <label for="sender_name">Your Full Name</label>
-        <input type="text" id="sender_name" name="sender_name" value="<?= htmlspecialchars($default_name) ?>" required>
+        <label for="name">Your Full Name</label>
+        <input type="text" id="name" name="name" maxlength="100"
+               value="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>" required
+               <?= $userId !== null ? 'readonly' : '' ?>>
     </div>
 
     <div class="form-group">
-        <label for="sender_email">Campus / Contact Email</label>
-        <input type="email" id="sender_email" name="sender_email" value="<?= htmlspecialchars($default_email) ?>" required>
+        <label for="email">Campus / Contact Email</label>
+        <input type="email" id="email" name="email" maxlength="150"
+               value="<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>" required
+               <?= $userId !== null ? 'readonly' : '' ?>>
     </div>
 
     <div class="form-group">
         <label for="subject">Subject</label>
-        <input type="text" id="subject" name="subject" placeholder="e.g., Lost ID Card, Claim Follow-up" required>
+        <input type="text" id="subject" name="subject" maxlength="200"
+               value="<?= htmlspecialchars($subject, ENT_QUOTES, 'UTF-8') ?>"
+               placeholder="e.g. Lost ID Card, Claim Follow-up" required>
     </div>
 
     <div class="form-group">
         <label for="message">Message</label>
-        <textarea id="message" name="message" rows="5" placeholder="Describe your inquiry in detail..." required></textarea>
+        <textarea id="message" name="message" rows="5" maxlength="4000" required><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></textarea>
     </div>
 
     <button type="submit">Send Message</button>

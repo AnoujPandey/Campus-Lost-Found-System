@@ -91,15 +91,12 @@
 }
 
 .app-logo {
-    width: 42px;
-    height: 42px;
-    display: grid;
-    place-items: center;
-    background: var(--app-blue);
-    border-radius: 10px;
-    color: white;
-    font-size: 15px;
-    font-weight: 700;
+    display: block;
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 50%;
     flex-shrink: 0;
 }
 
@@ -150,6 +147,20 @@
 .app-page .app-nav .app-nav-primary {
     background: var(--app-blue);
     color: white;
+}
+
+/* Prevent the global nav:focus style from leaving a clicked tab highlighted
+   after browser Back. Only the current filter stays visibly active. */
+.app-page .app-nav a:focus:not(.active) {
+    background: transparent;
+    color: var(--app-muted);
+    box-shadow: none;
+    transform: none;
+}
+
+.app-page .app-nav a:focus-visible {
+    outline: 2px solid var(--app-blue);
+    outline-offset: 2px;
 }
 
 /* 5. Section headings */

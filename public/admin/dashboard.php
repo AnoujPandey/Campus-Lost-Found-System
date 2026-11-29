@@ -1,161 +1,207 @@
 <?php
-session_start();
 
-// Two levels up (../../) because this file is inside /public/admin/
-require_once __DIR__ . '/../../includes/db.php';
+declare(strict_types=1);
 
-if (file_exists(__DIR__ . '/../../includes/auth.php')) {
-    require_once __DIR__ . '/../../includes/auth.php';
-}
-if (file_exists(__DIR__ . '/../../includes/csrf.php')) {
-    require_once __DIR__ . '/../../includes/csrf.php';
-}
+require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/claim-access.php';
 
-// 1. Session & Role Gate: Block anyone who is not logged in as 'admin' or 'staff'
-$role = $_SESSION['role_name'] ?? ($_SESSION['role'] ?? '');
-if (!isset($_SESSION['user_id']) || !in_array($role, ['admin', 'staff'], true)) {
-    header("Location: ../login.php");
-    exit();
-}
+$actor = claim_require($pdo, false, '../login.php');
 
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+if ($actor['role_name'] !== 'admin') {
+    claim_access_denied(
+        'The administration dashboard is available to administrators only.',
+        $actor,
+        '../'
+    );
 }
 
 $feedback = '';
 
-// 2. Handle Admin Actions via POST (safer than GET links because bots/links can't accidentally delete data)
+$allowedActions = [
+    'mark_read' => ['new', 'read', 'Message marked as read.'],
+    'mark_replied' => ['read', 'replied', 'Message marked as replied.']
+];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals($_SESSION['csrf_token'], $token)) {
-        $feedback = "<div class='alert-error'>Invalid security token.</div>";
+    claim_post();
+
+    try {
+    $messageId = claim_id($_POST['message_id'] ?? null);
+    $action = $_POST['action'] ?? '';
+    if (!is_string($action)) {
+        throw new InvalidArgumentException('Invalid message action.');
+    }
+
+    if ($action === 'delete') {
+        $statement = $pdo->prepare(
+            'DELETE FROM contact_messages WHERE message_id = ?'
+        );
+        $statement->execute([$messageId]);
+        $feedback = $statement->rowCount() === 1
+            ? 'Message deleted.'
+            : 'Message was not found.';
+    } elseif (isset($allowedActions[$action])) {
+        [$expectedStatus, $newStatus, $successMessage] = $allowedActions[$action];
+
+        $statement = $pdo->prepare(
+            'UPDATE contact_messages
+             SET status = ?
+             WHERE message_id = ? AND status = ?'
+        );
+        $statement->execute([$newStatus, $messageId, $expectedStatus]);
+        $feedback = $statement->rowCount() === 1
+            ? $successMessage
+            : 'Message was not found or its status has already changed.';
     } else {
-        $msg_id = (int) ($_POST['message_id'] ?? 0); // Cast to integer for safety
-        $action = $_POST['action'] ?? '';
-
-        if ($action === 'mark_read' && $msg_id > 0) {
-            $stmt = $conn->prepare("UPDATE contact_messages SET status = 'read' WHERE id = ?");
-            $stmt->bind_param("i", $msg_id);
-            $stmt->execute();
-            $stmt->close();
-            $feedback = "<div class='alert-success'>Message #$msg_id marked as read.</div>";
-        } elseif ($action === 'mark_resolved' && $msg_id > 0) {
-            $stmt = $conn->prepare("UPDATE contact_messages SET status = 'resolved' WHERE id = ?");
-            $stmt->bind_param("i", $msg_id);
-            $stmt->execute();
-            $stmt->close();
-            $feedback = "<div class='alert-success'>Message #$msg_id marked as resolved.</div>";
-        } elseif ($action === 'delete' && $msg_id > 0) {
-            $stmt = $conn->prepare("DELETE FROM contact_messages WHERE id = ?");
-            $stmt->bind_param("i", $msg_id);
-            $stmt->execute();
-            $stmt->close();
-            $feedback = "<div class='alert-success'>Message #$msg_id deleted.</div>";
-        }
+        $feedback = 'Invalid message action.';
+    }
+    } catch (Throwable $e) {
+        $feedback = claim_error($e);
     }
 }
 
-// 3. Helper function to safely count rows from each teammate's table
-// Uses '@' so if a teammate hasn't created their table yet, it returns 0 instead of crashing
-function getTableCount($conn, $sql) {
-    $res = @$conn->query($sql);
-    if ($res && $row = $res->fetch_row()) {
-        return (int) $row[0];
-    }
-    return 0;
-}
+$totalUsers = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+$totalItems = (int) $pdo->query('SELECT COUNT(*) FROM items')->fetchColumn();
+$totalClaims = (int) $pdo->query('SELECT COUNT(*) FROM claims')->fetchColumn();
+$newMessages = (int) $pdo->query(
+    "SELECT COUNT(*) FROM contact_messages WHERE status = 'new'"
+)->fetchColumn();
 
-$total_users  = getTableCount($conn, "SELECT COUNT(*) FROM users");
-$total_items  = getTableCount($conn, "SELECT COUNT(*) FROM items");
-$total_claims = getTableCount($conn, "SELECT COUNT(*) FROM claims");
-$unread_msgs  = getTableCount($conn, "SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'");
-
-// 4. ORDER BY FIELD(...) puts 'unread' messages at the top, followed by 'read', then 'resolved'
-$messages = $conn->query(
-    "SELECT * FROM contact_messages ORDER BY FIELD(status, 'unread', 'read', 'resolved'), created_at DESC"
-);
+$messages = $pdo->query(
+    "SELECT message_id, name, email, subject, message, status, created_at
+     FROM contact_messages
+     ORDER BY FIELD(status, 'new', 'read', 'replied'), created_at DESC"
+)->fetchAll(PDO::FETCH_ASSOC);
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
 
-<h2>Administration Dashboard</h2>
-<p>Welcome, <strong><?= htmlspecialchars($_SESSION['user_name'] ?? 'Admin') ?></strong> (<?= htmlspecialchars($role) ?>).</p>
+<style>
+.admin-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin: 20px 0 28px;
+}
+.admin-summary-card {
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+.admin-summary-card span {
+    display: block;
+    color: #64748b;
+    font-size: 13px;
+}
+.admin-summary-card strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 27px;
+}
+.admin-section {
+    margin: 26px 0 14px;
+}
+.admin-table-wrap {
+    overflow-x: auto;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.admin-table th, .admin-table td {
+    padding: 13px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+}
+.admin-table th {
+    background: #f8fafc;
+    color: #475569;
+    white-space: nowrap;
+}
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table form { margin: 0; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-feedback {
+    padding: 12px 15px;
+    margin: 16px 0;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+}
+.admin-muted { color: #64748b; font-size: 12px; }
+@media (max-width: 600px) {
+    .admin-table th, .admin-table td { padding: 10px; }
+}
+</style>
 
-<?= $feedback ?>
+<h2>Admin Dashboard</h2>
+<p class="admin-muted">A quick overview of the system and incoming contact messages.</p>
 
-<!-- Overview Cards pulling counts across all 4 team members' modules -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin: 20px 0;">
-    <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 16px; border-radius: 6px;">
-        <div style="font-size: 13px; color: #64748b;">Registered Users</div>
-        <div style="font-size: 26px; font-weight: bold; margin-top: 4px;"><?= $total_users ?></div>
-    </div>
-    <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 16px; border-radius: 6px;">
-        <div style="font-size: 13px; color: #64748b;">Lost &amp; Found Items</div>
-        <div style="font-size: 26px; font-weight: bold; margin-top: 4px;"><?= $total_items ?></div>
-    </div>
-    <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 16px; border-radius: 6px;">
-        <div style="font-size: 13px; color: #64748b;">Submitted Claims</div>
-        <div style="font-size: 26px; font-weight: bold; margin-top: 4px;"><?= $total_claims ?></div>
-    </div>
-    <div style="background: #fef3c7; border: 1px solid #f59e0b; padding: 16px; border-radius: 6px;">
-        <div style="font-size: 13px; color: #92400e;">Unread Messages</div>
-        <div style="font-size: 26px; font-weight: bold; margin-top: 4px; color: #b45309;"><?= $unread_msgs ?></div>
-    </div>
+<?php if ($feedback !== ''): ?>
+    <div class="admin-feedback" role="status"><?= claim_e($feedback) ?></div>
+<?php endif; ?>
+
+<div class="admin-summary">
+    <div class="admin-summary-card"><span>Registered users</span><strong><?= $totalUsers ?></strong></div>
+    <div class="admin-summary-card"><span>Lost &amp; found items</span><strong><?= $totalItems ?></strong></div>
+    <div class="admin-summary-card"><span>Claims submitted</span><strong><?= $totalClaims ?></strong></div>
+    <div class="admin-summary-card"><span>New messages</span><strong><?= $newMessages ?></strong></div>
 </div>
 
-<h3>Contact &amp; Support Messages</h3>
-<table>
+<h3 class="admin-section" id="contact-messages">Contact Messages</h3>
+<div class="admin-table-wrap">
+<table class="admin-table">
     <thead>
         <tr>
-            <th>ID</th>
             <th>Sender</th>
-            <th>Subject &amp; Message</th>
+            <th>Message</th>
             <th>Status</th>
             <th>Received</th>
             <th>Actions</th>
         </tr>
     </thead>
     <tbody>
-        <?php if ($messages && $messages->num_rows > 0): ?>
-            <?php while ($row = $messages->fetch_assoc()): ?>
-                <tr>
-                    <td>#<?= $row['id'] ?></td>
-                    <td>
-                        <strong><?= htmlspecialchars($row['sender_name']) ?></strong><br>
-                        <small><?= htmlspecialchars($row['sender_email']) ?></small>
-                    </td>
-                    <td>
-                        <strong><?= htmlspecialchars($row['subject']) ?></strong><br>
-                        <!-- nl2br() preserves line breaks the user typed in the textarea -->
-                        <p style="margin: 6px 0 0;"><?= nl2br(htmlspecialchars($row['message'])) ?></p>
-                    </td>
-                    <td><strong><?= strtoupper($row['status']) ?></strong></td>
-                    <td><small><?= htmlspecialchars($row['created_at']) ?></small></td>
-                    <td>
-                        <!-- Each action submits a POST form with CSRF protection -->
-                        <form method="POST" action="" style="display: flex; flex-direction: column; gap: 5px;">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-                            <input type="hidden" name="message_id" value="<?= $row['id'] ?>">
-
-                            <?php if ($row['status'] === 'unread'): ?>
-                                <button type="submit" name="action" value="mark_read" class="btn-sm">Mark Read</button>
-                            <?php endif; ?>
-
-                            <?php if ($row['status'] !== 'resolved'): ?>
-                                <button type="submit" name="action" value="mark_resolved" class="btn-sm btn-success">Resolve</button>
-                            <?php endif; ?>
-
-                            <button type="submit" name="action" value="delete" class="btn-sm btn-danger" onclick="return confirm('Delete this message permanently?');">Delete</button>
-                        </form>
-                    </td>
-                </tr>
-            <?php endwhile; ?>
-        <?php else: ?>
+    <?php if (!$messages): ?>
+        <tr><td colspan="5" style="text-align:center;">No contact messages.</td></tr>
+    <?php else: ?>
+        <?php foreach ($messages as $row): ?>
             <tr>
-                <td colspan="6" style="text-align: center;">No contact messages found.</td>
+                <td>
+                    <strong><?= claim_e($row['name']) ?></strong><br>
+                    <span class="admin-muted"><?= claim_e($row['email']) ?></span>
+                </td>
+                <td>
+                    <strong><?= claim_e($row['subject']) ?></strong>
+                    <p style="margin:6px 0 0;"><?= nl2br(claim_e($row['message'])) ?></p>
+                </td>
+                <td><?= claim_e(ucfirst($row['status'])) ?></td>
+                <td><span class="admin-muted"><?= claim_e($row['created_at']) ?></span></td>
+                <td>
+                    <a href="mailto:<?= claim_e($row['email']) ?>?subject=<?= rawurlencode('Re: ' . $row['subject']) ?>&amp;body=<?= rawurlencode('Hello ' . $row['name'] . "\n\nThank you for contacting Campus Administration.\n\n") ?>">Reply by email</a>
+                    <form method="post" class="admin-actions">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="message_id" value="<?= (int) $row['message_id'] ?>">
+                        <?php if ($row['status'] === 'new'): ?>
+                            <button class="app-btn app-btn-secondary" type="submit" name="action" value="mark_read">Mark read</button>
+                        <?php elseif ($row['status'] === 'read'): ?>
+                            <button class="app-btn app-btn-secondary" type="submit" name="action" value="mark_replied">Mark replied</button>
+                        <?php endif; ?>
+                        <button class="app-btn app-btn-secondary" type="submit" name="action" value="delete"
+                                onclick="return confirm('Delete this contact message?');">Delete</button>
+                    </form>
+                </td>
             </tr>
-        <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endif; ?>
     </tbody>
 </table>
+</div>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>
