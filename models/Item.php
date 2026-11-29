@@ -228,7 +228,7 @@ class Item
                      END
                  WHERE item_id = :item_id
                    AND user_id = :user_id
-                   AND item_status = 'active'"
+                   AND item_status IN ('active', 'pending_verification')"
             );
             if ($isFoundReport && $existingStatus === 'active') {
                 // A changed verified report must be reviewed again.
