@@ -708,6 +708,8 @@ to prevent direct file access.
 | public/staff/walk-in-claims.php | Record a pending walk-in claim |
 | public/staff/claims.php | Staff claim review |
 | public/staff/items.php | Returns, expiry and donation history |
+| public/staff/verify-found.php | Verify student-submitted found reports |
+| public/staff/receive-found.php | Record walk-in items and physical receipt of existing reports |
 | public/staff/activity-logs.php | Activity history |
 | public/admin/dashboard.php | Administration and contact messages |
 | public/admin/users.php | Student/staff role and account status management |
@@ -897,7 +899,7 @@ Developed as a collaborative academic term project.
 For a classroom submission, install from `main`, run the checklist above, and keep local database configuration and personal data out of version control.
 ## Final integration scope
 
-The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns, expiry and donation screens for the existing recovery workflow.
+The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff workflow now verifies student-submitted found reports and records physical custody on the existing item row, including receiving staff, receipt timestamp and storage location. Use the staff claims, returns, expiry and donation screens for the existing recovery workflow.
 
 ### Custom category and location
 
