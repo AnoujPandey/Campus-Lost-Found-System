@@ -6,7 +6,7 @@ for the Web Programming II term project at Dong-Eui University.
 The system allows students to report lost and found belongings,
 search existing reports, submit ownership claims and track their
 recovery. Campus staff can review claims, confirm matches,
-manage item returns and expire overdue found reports. Administrators manage student/staff accounts and contact messages.
+manage item returns, expire overdue found reports and record authorized donations after expiry. Administrators manage student/staff accounts and contact messages.
 
 **Course:** Web Programming II · Dong-Eui University · Fall 2026
 
@@ -430,7 +430,7 @@ duplicating its records under normal sequential use.
 |---|---|
 | Guest | Browse active reports, search/filter, view public item details and images, register, log in and use the contact form |
 | Student (database role `user`) | Report lost/found items, upload photos, view own reports, edit or close eligible reports, submit and cancel pending claims, view matches and claim notifications, edit profile and change password |
-| Staff | Report found items, review and approve/reject claims, record walk-in claims for eligible students, confirm/remove matches, manage handovers and overdue items, view activity logs |
+| Staff | Report found items, review and approve/reject claims, record walk-in claims for eligible students, confirm/remove matches, manage handovers, overdue items and donations, view activity logs |
 | Admin | View system totals, manage student/staff roles and account activation, review/mark read/mark replied/delete contact messages, access authorized staff workflows |
 
 ### Additional integrated features
@@ -534,10 +534,9 @@ Implemented lifecycle transitions:
 
     active -> claimed -> returned
     active -> closed
-    active -> expired
+    active -> expired -> donated
 
-The donated status is reserved in the database.
-A donation management workflow is not currently implemented.
+Donation is a separate manual staff action, not an automatic result of expiration.
 
 ### Item returns
 
@@ -578,6 +577,10 @@ During expiration:
 - Related lost reports remain active.
 - All affected operations are recorded in activity logs.
 
+### Donation after expiry
+
+Authorized staff (including administrators with staff access) can open the Expired items section and mark an expired found item as donated only after confirming that campus authorization and the physical donation are complete. Active, claimed, returned, closed and lost reports cannot be donated. Pending or approved claims block donation. A successful action moves the report to the Donated items history and records the staff actor, item, timestamp and `expired` → `donated` transition in the activity log. The operation is transactional and repeat donation is rejected. Reports and historical records are retained; no automatic physical disposal, custody tracking or donation-recipient registry is provided. No database migration is required.
+
 ---
 
 ## 11. Activity Logging
@@ -595,6 +598,7 @@ The activity log records:
 - Linked lost-item recovery.
 - Report closure.
 - Item expiration.
+- Completed donation recording.
 
 Each record contains:
 
@@ -699,7 +703,7 @@ to prevent direct file access.
 | public/staff/dashboard.php | Staff overview |
 | public/staff/walk-in-claims.php | Record a pending walk-in claim |
 | public/staff/claims.php | Staff claim review |
-| public/staff/items.php | Returns and expiry |
+| public/staff/items.php | Returns, expiry and donation history |
 | public/staff/activity-logs.php | Activity history |
 | public/admin/dashboard.php | Administration and contact messages |
 | public/admin/users.php | Student/staff role and account status management |
@@ -729,7 +733,7 @@ PHP lint does not exercise the database or browser workflows. The earlier README
 - [ ] Search/filter reports; verify edit/close permissions and personal reports.
 - [ ] Submit, cancel, approve and reject claims; test duplicate claim prevention.
 - [ ] Verify matching, notifications, walk-in claims, physical handover and activity logging.
-- [ ] Test staff expiration and admin user/contact management.
+- [ ] Test staff expiration, donation after expiry, invalid donation attempts, and admin user/contact management.
 - [ ] Verify guest/role restrictions, invalid CSRF handling and direct-image access denial.
 
 Run functional checks on a disposable local database before submission. A successful syntax check alone is not proof of full runtime correctness.
@@ -827,7 +831,7 @@ A second demonstration can show custom categories/locations, account profile edi
   reports rather than the planned larger dataset.
 - Matching suggestions require human verification.
 - Expiration requires manual staff approval.
-- A donation management workflow is not implemented.
+- Donation records a completed authorized physical donation; it does not manage recipient details or authorize disposal.
 - Concurrency testing covers selected conflicting operations.
 - Backup restoration and large-dataset performance testing
   require additional verification.
@@ -890,7 +894,7 @@ Developed as a collaborative academic term project.
 For a classroom submission, install from `main`, run the checklist above, and keep local database configuration and personal data out of version control.
 ## Final integration scope
 
-The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns and expiry screens for the existing recovery workflow.
+The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns, expiry and donation screens for the existing recovery workflow.
 
 ### Custom category and location
 

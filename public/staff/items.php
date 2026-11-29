@@ -14,7 +14,8 @@ $allowedViews = [
     'claimed',
     'overdue',
     'returned',
-    'expired'
+    'expired',
+    'donated'
 ];
 
 $view = $_GET['status'] ?? 'claimed';
@@ -37,14 +38,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             claim_flash('Item successfully marked as returned.');
         } elseif ($action === 'expire') {
             $lifecycle->expireItem($itemId, $staffId);
-            claim_flash('Item successfully marked as expired.');
+            claim_flash('Item expired. Review the Expired items section to record an authorized donation.');
+        } elseif ($action === 'donate') {
+            if (($_POST['donation_confirmed'] ?? '') !== 'yes') {
+                throw new DomainException('Confirm that the authorized physical donation is complete.');
+            }
+            $lifecycle->markDonated($itemId, $staffId);
+            claim_flash('Item successfully marked as donated.');
         } else {
             throw new InvalidArgumentException('Invalid action.');
         }
 
         claim_redirect(
             'items.php?status=' .
-            ($action === 'return' ? 'claimed' : 'overdue')
+            ($action === 'return' ? 'claimed' : ($action === 'expire' ? 'expired' : 'donated'))
         );
 
     } catch (Throwable $e) {
@@ -58,7 +65,8 @@ $dueItems = $lifecycle->getDueItems();
 
 $stats = [
     'returned' => 0,
-    'expired' => 0
+    'expired' => 0,
+    'donated' => 0
 ];
 
 $rows = claim_sql(
@@ -66,7 +74,7 @@ $rows = claim_sql(
     "SELECT item_status, COUNT(*) AS total
      FROM items
      WHERE item_type = 'found'
-       AND item_status IN ('returned', 'expired')
+       AND item_status IN ('returned', 'expired', 'donated')
      GROUP BY item_status"
 )->fetchAll(PDO::FETCH_ASSOC);
 
@@ -76,7 +84,7 @@ foreach ($rows as $row) {
 
 $historyItems = [];
 
-if (in_array($view, ['returned', 'expired'], true)) {
+if (in_array($view, ['returned', 'expired', 'donated'], true)) {
     $historyItems = claim_sql(
         $pdo,
         "SELECT items.*,
@@ -114,6 +122,11 @@ $dashboardCards = [
         'label' => 'Expired items',
         'count' => $stats['expired'],
         'color' => '#64748b'
+    ],
+    'donated' => [
+        'label' => 'Donated items',
+        'count' => $stats['donated'],
+        'color' => '#0f766e'
     ]
 ];
 
@@ -124,7 +137,7 @@ claim_header('Item lifecycle management', '../');
 <style>
     .lifecycle-stats {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 14px;
         margin: 20px 0 28px;
     }
@@ -210,6 +223,21 @@ claim_header('Item lifecycle management', '../');
         align-self: center;
     }
 
+    .lifecycle-actions {
+        display: grid;
+        gap: 12px;
+        max-width: 280px;
+    }
+
+    .donation-confirmation {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 13px;
+        color: #475569;
+        margin-bottom: 10px;
+    }
+
     .lifecycle-empty {
         padding: 25px;
         text-align: center;
@@ -251,6 +279,7 @@ claim_header('Item lifecycle management', '../');
 <p class="claim-muted">
     Manage approved item handovers and found reports
     that have remained unclaimed for at least 30 days.
+    Record authorized donations only after expiry and physical handover.
 </p>
 
 <?php if ($error !== ''): ?>
@@ -413,15 +442,15 @@ claim_header('Item lifecycle management', '../');
 <?php else: ?>
 
     <h2 class="lifecycle-heading">
-        <?= $view === 'returned'
-            ? 'Returned items'
-            : 'Expired items' ?>
+        <?= claim_e($dashboardCards[$view]['label']) ?>
     </h2>
 
     <div class="claim-notice">
         <?= $view === 'returned'
             ? 'These found items have been successfully returned.'
-            : 'These found reports have expired. Expiration does not authorize disposal or donation.' ?>
+            : ($view === 'expired'
+                ? 'Record donation only after the campus has authorized it and the physical donation is complete. Expiry alone is not authorization.'
+                : 'These found items have been marked as donated. Their reports and activity history are retained.') ?>
     </div>
 
     <?php if (!$historyItems): ?>
@@ -471,10 +500,29 @@ claim_header('Item lifecycle management', '../');
 
             </div>
 
-            <a href="../item-detail.php?id=<?= (int) $item['item_id'] ?>"
-               class="app-btn app-btn-secondary">
-                View Report
-            </a>
+            <div class="lifecycle-actions">
+                <a href="../item-detail.php?id=<?= (int) $item['item_id'] ?>"
+                   class="app-btn app-btn-secondary">
+                    View Report
+                </a>
+
+                <?php if ($view === 'expired'): ?>
+                    <form method="post">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="donate">
+                        <input type="hidden" name="item_id"
+                               value="<?= (int) $item['item_id'] ?>">
+                        <label class="donation-confirmation">
+                            <input type="checkbox" name="donation_confirmed"
+                                   value="yes" required>
+                            Authorized physical donation is complete.
+                        </label>
+                        <button type="submit" class="app-btn">
+                            Mark as Donated
+                        </button>
+                    </form>
+                <?php endif; ?>
+            </div>
 
         </section>
 
