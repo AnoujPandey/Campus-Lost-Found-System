@@ -902,3 +902,14 @@ The application uses the original nine-table schema. Walk-in claims use the same
 ### Custom category and location
 
 The lost, found and edit forms offer **Other (specify)** for both category and location. Enter a public, descriptive name (up to 100 and 150 characters respectively). The server validates the name, reuses an existing lookup row or creates a new one, and saves the item's foreign keys in the same transaction. Custom names become shared options for future reports and filters; do not enter personal information. No new tables, columns or migration are required. Existing placeholder rows named Other/Others are represented by the manual option in the report forms.
+
+ 
+## Found-report verification and physical receipt
+
+Student-submitted found reports are stored with the `pending_verification` status. They are excluded from public active listings and claim flows until authorized staff verify them. Staff can review these reports at `public/staff/verify-found.php`.
+
+Staff can record a walk-in physical found item at `public/staff/receive-found.php`, including the receiving staff account, receipt timestamp and storage location. If a student has already reported the item online, staff must select that existing report in the first form; the application updates its custody fields and does not create another item row. Physical receipt of a pending student report also verifies it.
+
+### Existing database upgrade
+
+Back up the database first, then run `database/migrate-found-receipt.sql` exactly once against the existing `campus_lost_found` database. Fresh installations receive the same columns and status from `database/schema.sql`. Existing active found reports remain active; only newly submitted student found reports enter pending verification.
