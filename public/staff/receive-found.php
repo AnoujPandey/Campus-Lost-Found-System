@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         claim_redirect('receive-found.php');
     } catch (Throwable $e) { $error = claim_error($e); }
 }
-$existing = claim_sql($pdo, "SELECT item_id, item_name, created_at FROM items WHERE item_type='found' AND item_status='active' AND received_at IS NULL ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
+$existing = claim_sql($pdo, "SELECT item_id, item_name, created_at FROM items WHERE item_type='found' AND item_status IN ('active', 'pending_verification') AND received_at IS NULL ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
 $categories = claim_sql($pdo, "SELECT category_id, category_name FROM categories ORDER BY category_name")->fetchAll(PDO::FETCH_ASSOC);
 $locations = claim_sql($pdo, "SELECT location_id, location_name FROM locations ORDER BY location_name")->fetchAll(PDO::FETCH_ASSOC);
 claim_header('Receive a physical found item', '../');
