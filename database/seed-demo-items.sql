@@ -29,29 +29,29 @@ SELECT
 FROM (
     SELECT
         'user' AS role_name,
-        'DEMO001' AS student_id,
+        'student1' AS student_id,
         'Demo Lost Reporter' AS full_name,
         'lost_test@example.com' AS email,
-        '$2y$12$6CoLfatxoVnmVI6yKEvXcOCaTpf7lfpUWNbP.JW0SbI1Dk0qN/vMy'
+        '$2y$12$YaSvALqPAnbIdVL.EaNUL.12uO9/ra6H1RjHkid49gTt48hBK2D1m'
             AS password_hash
 
     UNION ALL
 
     SELECT
         'user',
-        'DEMO002',
+        'student2',
         'Demo Found Reporter',
         'found_test@example.com',
-        '$2y$12$UM7WYCiIwPji3fSTFKxhj.hdZsm/CvMelxWHE1HrgoGMI/U1vli7q'
+        '$2y$12$cnu8EWXG0Ci8oHTJX.fT6uYXva1mYinT64Z.yIT0CRUPJ.ZSM3A.S'
 
     UNION ALL
 
     SELECT
         'staff',
-        'DEMOSTAFF001',
+        'staff',
         'Demo Staff',
         'staff_test@example.com',
-        '$2y$12$SGTtJvIoCcGuQdd8mGZRY.mAHau5iEaUpoYedxowtDrF0ivkMi5Ui'
+        '$2y$12$6Tp1VsjMPpuIP9mxBcJDxu2Eu0FUBmftHG.8pdd7eYLzQ5S8nPviq'
 
 ) AS demo
 

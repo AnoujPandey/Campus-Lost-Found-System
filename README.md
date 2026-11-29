@@ -100,6 +100,8 @@ and MariaDB 10.4.
     |   |-- schema.sql
     |   |-- seed.sql
     |   |-- seed-demo-items.sql
+    |   |-- seed-demo-admin.sql
+    |   |-- reset-demo-credentials.sql
     |   |-- migrate-claims.sql
     |
     |-- includes/
@@ -341,19 +343,22 @@ Register an account or use the optional demonstration accounts.
 The optional seed-demo-items.sql script creates three
 demonstration accounts.
 
-| Role | Email | Password |
-|---|---|---|
-| Student / Lost Reporter | lost_test@example.com | CampusLostDemo!2026 |
-| Student / Found Reporter | found_test@example.com | CampusFoundDemo!2026 |
-| Staff | staff_test@example.com | CampusStaffDemo!2026 |
+| Role | Account ID | Email | Password |
+|---|---|---|---|
+| Student / Lost Reporter | student1 | lost_test@example.com | Student123! |
+| Student / Found Reporter | student2 | found_test@example.com | Student123! |
+| Staff | staff | staff_test@example.com | Staff123! |
+| Admin (optional) | admin | admin_test@example.com | Admin123! |
 
 These credentials apply to newly seeded demonstration accounts.
 
-Existing accounts and passwords are not overwritten.
+Existing accounts and passwords are not overwritten by the seed files. To update existing demo accounts in a local classroom database, import `database/reset-demo-credentials.sql` once in phpMyAdmin. It preserves user IDs, reports and claims.
+
+Log in using the account ID or email.
 
 ### Create an administrator account for local demonstration
 
-For a disposable classroom database, optionally import `database/seed-demo-admin.sql` after `seed.sql`. The demo admin ID is `DEMOADMIN001` (email `admin_test@example.com`), password `CampusAdminDemo!2026`. Never deploy this known account publicly. Alternatively, register a normal account through the application, then promote that account using phpMyAdmin or the MySQL command line:
+For a disposable classroom database, optionally import `database/seed-demo-admin.sql` after `seed.sql`. The demo admin ID is `admin` (email `admin_test@example.com`), password `Admin123!`. Never deploy this known account publicly. Alternatively, register a normal account through the application, then promote that account using phpMyAdmin or the MySQL command line:
 
 ```sql
 UPDATE users
