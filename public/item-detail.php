@@ -464,6 +464,11 @@ claim_header('Item details');
                 awaiting physical handover.
             </div>
 
+        <?php elseif ($item['item_status'] === 'pending_verification'): ?>
+            <div class="claim-notice">
+                This found report is awaiting staff verification. It is not visible in public listings and cannot be claimed yet.
+            </div>
+
         <?php elseif ($item['item_status'] === 'expired'): ?>
             <p>This report has expired after its unclaimed period.</p>
 
