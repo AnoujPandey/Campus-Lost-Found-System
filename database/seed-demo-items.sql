@@ -201,11 +201,62 @@ AND NOT EXISTS (
       AND i.item_type = demo.item_type
 );
 
+-- 3. Seed four overdue found reports for expiry and donation demonstrations.
+-- These reports start active; only staff may expire and then record donation.
+-- Backdate created_at as well as the incident date because expiry uses created_at.
+-- Existing reports (including expired/donated reports) are never reset.
+INSERT INTO items (
+    user_id, category_id, location_id, item_name, description,
+    item_type, item_status, date_lost_found, image_path, created_at, updated_at
+)
+SELECT u.user_id, c.category_id, l.location_id,
+       demo.item_name, demo.description, 'found', 'active',
+       CURDATE() - INTERVAL demo.age_days DAY,
+       demo.image_path,
+       NOW() - INTERVAL demo.age_days DAY,
+       NOW() - INTERVAL demo.age_days DAY
+FROM (
+    SELECT 'Folding Umbrella' AS item_name,
+           'Folded umbrella with its case, found near the campus entrance. Illustration for classroom demonstration.' AS description,
+           'Keys & Accessories' AS category_name,
+           'Main Gate & Shuttle Bus Stop' AS location_name,
+           35 AS age_days, 'assets/images/demo-overdue-umbrella.jpeg' AS image_path
+    UNION ALL
+    SELECT 'Stainless Steel Water Bottle',
+           'Reusable water bottle found at the campus gym. Illustration for classroom demonstration.',
+           'Keys & Accessories',
+           'Campus Gymnasium & Sports Field',
+           40, 'assets/images/demo-overdue-bottle.jpeg'
+    UNION ALL
+    SELECT 'Black Frame Eyeglasses',
+           'Black-framed glasses found in an engineering classroom. Illustration for classroom demonstration.',
+           'Clothing & Eyewear',
+           'Engineering Building 1 (Gonghak-gwan)',
+           45, 'assets/images/demo-overdue-glasses.jpeg'
+    UNION ALL
+    SELECT 'Spiral Notebook',
+           'Spiral-bound notebook found in the library. Illustration for classroom demonstration.',
+           'Books & Stationery',
+           'Central Library (Jungang Dosogwan)',
+           50, 'assets/images/demo-overdue-notebook.jpeg'
+) AS demo
+JOIN users u ON u.email = 'found_test@example.com'
+JOIN roles r ON r.role_id = u.role_id AND r.role_name = 'user'
+JOIN categories c ON c.category_name = demo.category_name
+JOIN locations l ON l.location_name = demo.location_name
+WHERE u.is_active = TRUE
+  AND NOT EXISTS (
+      SELECT 1 FROM items i
+      WHERE i.user_id = u.user_id
+        AND i.item_type = 'found'
+        AND i.item_name = demo.item_name
+  );
+
 COMMIT;
 
 
 -- =========================================
--- 3. Verify demonstration accounts
+-- 4. Verify demonstration accounts
 -- =========================================
 
 SELECT
@@ -229,7 +280,7 @@ ORDER BY u.user_id;
 
 
 -- =========================================
--- 4. Verify demonstration items
+-- 5. Verify demonstration items
 -- =========================================
 
 SELECT
@@ -252,7 +303,7 @@ ORDER BY i.item_id;
 
 
 -- =========================================
--- 5. Verify total records
+-- 6. Verify total records
 -- =========================================
 
 SELECT COUNT(*) AS total_users FROM users;
