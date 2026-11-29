@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/portal-nav.php';
+require_once __DIR__ . '/item-options.php';
 
 // Campus Lost & Found System
 // Shared Lost and Found Report Form
@@ -469,35 +470,7 @@ function report_old(string $field): string
 
                             </label>
 
-                            <select id="category"
-                                    name="category_id"
-                                    required>
-
-                                <option value="">
-
-                                    Select a category
-
-                                </option>
-
-                                <?php foreach ($categories as $category): ?>
-
-                                    <option
-                                        value="<?= (int) $category['category_id'] ?>"
-
-                                        <?= report_old('category_id') ===
-                                            (string) $category['category_id']
-                                            ? 'selected' : '' ?>
-                                    >
-
-                                        <?= report_e(
-                                            $category['category_name']
-                                        ) ?>
-
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
+                            <?php item_choice_field('category', 'category', $categories, report_old('category_id'), report_old('custom_category')); ?>
 
                         </div>
 
@@ -585,35 +558,7 @@ function report_old(string $field): string
 
                             </label>
 
-                            <select id="location"
-                                    name="location_id"
-                                    required>
-
-                                <option value="">
-
-                                    Select campus location
-
-                                </option>
-
-                                <?php foreach ($locations as $location): ?>
-
-                                    <option
-                                        value="<?= (int) $location['location_id'] ?>"
-
-                                        <?= report_old('location_id') ===
-                                            (string) $location['location_id']
-                                            ? 'selected' : '' ?>
-                                    >
-
-                                        <?= report_e(
-                                            $location['location_name']
-                                        ) ?>
-
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
+                            <?php item_choice_field('location', 'location', $locations, report_old('location_id'), report_old('custom_location')); ?>
 
                         </div>
 
@@ -746,5 +691,6 @@ function report_old(string $field): string
 
 </footer>
 
+<script src="assets/js/item-options.js"></script>
 </body>
 </html>

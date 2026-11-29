@@ -25,54 +25,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $formError = 'Please confirm the declaration before submitting.';
     } elseif (!is_string($_POST['item_name'] ?? '') ||
               !is_string($_POST['description'] ?? '') ||
-              !is_string($_POST['date_lost_found'] ?? '')) {
+              !is_string($_POST['date_lost_found'] ?? '') ||
+              !is_string($_POST['category_id'] ?? '') ||
+              !is_string($_POST['location_id'] ?? '') ||
+              !is_string($_POST['custom_category'] ?? '') ||
+              !is_string($_POST['custom_location'] ?? '')) {
         $formError = 'Invalid form data.';
     } else {
         $name = trim($_POST['item_name'] ?? '');
         $description = trim($_POST['description'] ?? '');
-        $categoryId = filter_var($_POST['category_id'] ?? null, FILTER_VALIDATE_INT);
-        $locationId = filter_var($_POST['location_id'] ?? null, FILTER_VALIDATE_INT);
+        $categoryId = $_POST['category_id'] ?? '';
+        $locationId = $_POST['location_id'] ?? '';
         $date = trim($_POST['date_lost_found'] ?? '');
         if ($name === '' || mb_strlen($name) > 150 || $description === '' || mb_strlen($description) > 5000) {
             $formError = 'Enter an item name and description within the allowed length.';
-        } elseif (!$categoryId || !$locationId) {
+        } elseif ($categoryId === '' || $locationId === '') {
             $formError = 'Choose a valid category and location.';
         } elseif (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date) ||
             !checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4)) ||
             $date > date('Y-m-d')) {
             $formError = 'Choose a valid date that is not in the future.';
         } else {
-            $check = $pdo->prepare('SELECT 1 FROM categories WHERE category_id = ?');
-            $check->execute([$categoryId]);
-            $categoryExists = $check->fetchColumn();
-            $check = $pdo->prepare('SELECT 1 FROM locations WHERE location_id = ?');
-            $check->execute([$locationId]);
-            if (!$categoryExists || !$check->fetchColumn()) {
-                $formError = 'The selected category or location is unavailable.';
-            } else {
-                $imagePath = null;
-                try {
-                    if (isset($_FILES['image'])) $imagePath = uploadItemImage($_FILES['image']);
-                    $newId = (new Item($pdo))->create([
-                        'user_id' => (int) current_user()['user_id'],
-                        'category_id' => $categoryId,
-                        'location_id' => $locationId,
-                        'item_name' => $name,
-                        'description' => $description,
-                        'item_type' => $itemType,
-                        'date_lost_found' => $date,
-                        'image_path' => $imagePath
-                    ]);
-                    header('Location: item-detail.php?id=' . $newId);
-                    exit;
-                } catch (Throwable $e) {
-                    if ($imagePath) {
-                        $saved = dirname(__DIR__) . '/' . $imagePath;
-                        if (is_file($saved)) unlink($saved);
-                    }
-                    error_log('Item report failed: ' . $e->getMessage());
-                    $formError = 'The report could not be saved. Please try again.';
+            $imagePath = null;
+            try {
+                if (isset($_FILES['image'])) $imagePath = uploadItemImage($_FILES['image']);
+                $newId = (new Item($pdo))->create([
+                    'user_id' => (int) current_user()['user_id'],
+                    'category_id' => $categoryId,
+                    'location_id' => $locationId,
+                    'custom_category' => $_POST['custom_category'] ?? '',
+                    'custom_location' => $_POST['custom_location'] ?? '',
+                    'item_name' => $name,
+                    'description' => $description,
+                    'item_type' => $itemType,
+                    'date_lost_found' => $date,
+                    'image_path' => $imagePath
+                ]);
+                header('Location: item-detail.php?id=' . $newId);
+                exit;
+            } catch (Throwable $e) {
+                if ($imagePath) {
+                    $saved = dirname(__DIR__) . '/' . $imagePath;
+                    if (is_file($saved)) unlink($saved);
                 }
+                error_log('Item report failed: ' . $e->getMessage());
+                $formError = claim_error($e);
             }
         }
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/ActivityLog.php';
 require_once __DIR__ . '/../includes/claim-access.php';
 require_once __DIR__ . '/../includes/match-lifecycle.php';
+require_once __DIR__ . '/../includes/item-options.php';
 
 class Item
 {
@@ -35,6 +36,8 @@ class Item
         $this->db->beginTransaction();
 
         try {
+            $data['category_id'] = item_resolve_choice($this->db, 'category', $data['category_id'], $data['custom_category'] ?? '');
+            $data['location_id'] = item_resolve_choice($this->db, 'location', $data['location_id'], $data['custom_location'] ?? '');
 
             $sql = "INSERT INTO items
                     (user_id, category_id, location_id, item_name,
@@ -182,47 +185,54 @@ class Item
         int $userId,
         array $data
     ): bool {
-        $stmt = $this->db->prepare(
-            "UPDATE items
-             SET category_id = :category_id,
-                 location_id = :location_id,
-                 item_name = :item_name,
-                 description = :description,
-                 date_lost_found = :date_lost_found,
-                 image_path = COALESCE(:image_path, image_path)
-             WHERE item_id = :item_id
-               AND user_id = :user_id
-               AND item_status = 'active'"
-        );
+        $this->db->beginTransaction();
 
-        $stmt->execute([
-            ':category_id' => $data['category_id'],
-            ':location_id' => $data['location_id'],
-            ':item_name' => $data['item_name'],
-            ':description' => $data['description'],
-            ':date_lost_found' => $data['date_lost_found'],
-            ':image_path' => $data['image_path'] ?? null,
-            ':item_id' => $itemId,
-            ':user_id' => $userId
-        ]);
+        try {
+            $check = $this->db->prepare(
+                "SELECT 1 FROM items
+                 WHERE item_id = ? AND user_id = ? AND item_status = 'active'
+                 FOR UPDATE"
+            );
+            $check->execute([$itemId, $userId]);
+            if (!$check->fetchColumn()) {
+                $this->db->rollBack();
+                return false;
+            }
 
-        if ($stmt->rowCount() > 0) {
+            $categoryId = item_resolve_choice($this->db, 'category', $data['category_id'], $data['custom_category'] ?? '');
+            $locationId = item_resolve_choice($this->db, 'location', $data['location_id'], $data['custom_location'] ?? '');
+
+            $stmt = $this->db->prepare(
+                "UPDATE items
+                 SET category_id = :category_id,
+                     location_id = :location_id,
+                     item_name = :item_name,
+                     description = :description,
+                     date_lost_found = :date_lost_found,
+                     image_path = COALESCE(:image_path, image_path)
+                 WHERE item_id = :item_id
+                   AND user_id = :user_id
+                   AND item_status = 'active'"
+            );
+            $stmt->execute([
+                ':category_id' => $categoryId,
+                ':location_id' => $locationId,
+                ':item_name' => $data['item_name'],
+                ':description' => $data['description'],
+                ':date_lost_found' => $data['date_lost_found'],
+                ':image_path' => $data['image_path'] ?? null,
+                ':item_id' => $itemId,
+                ':user_id' => $userId
+            ]);
+
+            $this->db->commit();
             return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
-
-        $check = $this->db->prepare(
-            "SELECT 1 FROM items
-             WHERE item_id = :item_id
-               AND user_id = :user_id
-               AND item_status = 'active'"
-        );
-
-        $check->execute([
-            ':item_id' => $itemId,
-            ':user_id' => $userId
-        ]);
-
-        return (bool) $check->fetchColumn();
     }
 
     // 6. Close an owned report and release obsolete matches

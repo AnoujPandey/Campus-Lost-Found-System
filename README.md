@@ -944,3 +944,7 @@ Developed as a collaborative academic term project.
 ## Final integration scope
 
 The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns and expiry screens for the existing recovery workflow.
+
+### Custom category and location
+
+The lost, found and edit forms offer **Other (specify)** for both category and location. Enter a public, descriptive name (up to 100 and 150 characters respectively). The server validates the name, reuses an existing lookup row or creates a new one, and saves the item's foreign keys in the same transaction. Custom names become shared options for future reports and filters; do not enter personal information. No new tables, columns or migration are required. Existing placeholder rows named Other/Others are represented by the manual option in the report forms.
