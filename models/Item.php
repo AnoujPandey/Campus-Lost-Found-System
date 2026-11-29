@@ -116,12 +116,15 @@ class Item
     {
         $sql = "SELECT items.*,
                        categories.category_name,
-                       locations.location_name
+                       locations.location_name,
+                       receiving_staff.full_name AS received_by_name
                 FROM items
                 JOIN categories
                     ON items.category_id = categories.category_id
                 JOIN locations
                     ON items.location_id = locations.location_id
+                LEFT JOIN users AS receiving_staff
+                    ON items.received_by_staff_id = receiving_staff.user_id
                 WHERE items.item_id = :item_id";
 
         $stmt = $this->db->prepare($sql);
