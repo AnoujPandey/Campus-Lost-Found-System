@@ -33,6 +33,12 @@ class Item
             );
         }
 
+        // Student-submitted found reports remain hidden until staff verification.
+        $initialStatus = (
+            $data['item_type'] === 'found' &&
+            $actor['role_name'] === 'user'
+        ) ? 'pending_verification' : 'active';
+
         $this->db->beginTransaction();
 
         try {
@@ -41,10 +47,10 @@ class Item
 
             $sql = "INSERT INTO items
                     (user_id, category_id, location_id, item_name,
-                     description, item_type, date_lost_found, image_path)
+                     description, item_type, item_status, date_lost_found, image_path)
                     VALUES
                     (:user_id, :category_id, :location_id, :item_name,
-                     :description, :item_type, :date_lost_found, :image_path)";
+                     :description, :item_type, :item_status, :date_lost_found, :image_path)";
 
             $stmt = $this->db->prepare($sql);
 
@@ -55,6 +61,7 @@ class Item
                 ':item_name' => $data['item_name'],
                 ':description' => $data['description'] ?? null,
                 ':item_type' => $data['item_type'],
+                ':item_status' => $initialStatus,
                 ':date_lost_found' => $data['date_lost_found'],
                 ':image_path' => $data['image_path'] ?? null
             ]);
@@ -70,7 +77,7 @@ class Item
                     ? 'Lost item reported'
                     : 'Found item reported',
                 'old_status' => null,
-                'new_status' => 'active'
+                'new_status' => $initialStatus
             ]);
 
             $this->db->commit();
