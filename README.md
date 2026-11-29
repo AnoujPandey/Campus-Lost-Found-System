@@ -6,7 +6,11 @@ for the Web Programming II term project at Dong-Eui University.
 The system allows students to report lost and found belongings,
 search existing reports, submit ownership claims and track their
 recovery. Campus staff can review claims, confirm matches,
-manage item returns and expire overdue found reports.
+manage item returns and expire overdue found reports. Administrators manage student/staff accounts and contact messages.
+
+**Course:** Web Programming II · Dong-Eui University · Fall 2026
+
+**Reference branch:** `main` (integrated project, updated November 30, 2026). This README documents the integrated version on both branches. The older `kabiraj` branch does not contain every feature described below and accepts email login rather than account ID login. For installation and demonstration, use `main`.
 
 ---
 
@@ -19,6 +23,8 @@ manage item returns and expire overdue found reports.
 | Kabiraj | Authentication, registration, sessions, roles and profiles |
 | Topendra | Administration, contact system and demonstration data |
 
+
+The contribution assignments below are retained from the team’s earlier README; they describe module responsibilities, not an independently measured commit-by-commit attribution.
 
 ### Anish Kafle — Detailed Contribution
 
@@ -83,74 +89,88 @@ Required PHP extensions:
 - Fileinfo
 - Session
 
-The system was tested using XAMPP with PHP 8.2
-and MariaDB 10.4.
+PHP 8.2 is the version used by the GitHub Actions syntax workflow. XAMPP with PHP 8.2 and a compatible MariaDB installation is recommended for the classroom setup.
 
 ---
 
 ## 4. Project Structure
 
-    Campus-Lost-Found-System/
-    |
-    |-- config/
-    |   |-- db.example.php
-    |   |-- db.php (local, ignored by Git)
-    |
-    |-- database/
-    |   |-- schema.sql
-    |   |-- seed.sql
-    |   |-- seed-demo-items.sql
-    |   |-- seed-demo-admin.sql
-    |   |-- reset-demo-credentials.sql
-    |   |-- migrate-claims.sql
-    |
-    |-- includes/
-    |   |-- auth.php
-    |   |-- csrf.php
-    |   |-- claim-access.php
-    |   |-- claim-layout.php
-    |   |-- match-lifecycle.php
-    |   |-- item-submit.php
-    |   |-- item-form-data.php
-    |   |-- report-form.php
-    |   |-- upload-item-image.php
-    |
-    |-- models/
-    |   |-- Item.php
-    |   |-- Claim.php
-    |   |-- ItemMatcher.php
-    |   |-- ItemLifecycle.php
-    |   |-- ActivityLog.php
-    |
-    |-- public/
-    |   |-- assets/
-    |   |-- admin/
-    |   |-- staff/
-    |   |   |-- claims.php
-    |   |   |-- items.php
-    |   |   |-- activity-logs.php
-    |   |-- listings.php
-    |   |-- login.php
-    |   |-- register.php
-    |   |-- logout.php
-    |   |-- profile.php
-    |   |-- report-lost.php
-    |   |-- report-found.php
-    |   |-- item-detail.php
-    |   |-- edit-item.php
-    |   |-- close-item.php
-    |   |-- claim-item.php
-    |   |-- my-claims.php
-    |   |-- item-matches.php
-    |   |-- image.php
-    |
-    |-- uploads/
-    |   |-- .htaccess
-    |
-    |-- .gitignore
-    |-- README.md
+Main branch (placeholder files omitted; asset folders summarized):
 
-The admin directory is reserved for the administration module.
+```text
+Campus-Lost-Found-System/
+├── .github/workflows/php-lint.yml
+├── config/
+│   ├── db.example.php
+│   └── db.php (local only; copy from example)
+├── database/
+│   ├── migrate-claims.sql
+│   ├── reset-demo-credentials.sql
+│   ├── schema.sql
+│   ├── seed-demo-admin.sql
+│   ├── seed-demo-items.sql
+│   └── seed.sql
+├── includes/
+│   ├── auth-form.php
+│   ├── auth.php
+│   ├── claim-access.php
+│   ├── claim-layout.php
+│   ├── csrf.php
+│   ├── footer.php
+│   ├── header.php
+│   ├── item-form-data.php
+│   ├── item-options.php
+│   ├── item-submit.php
+│   ├── match-lifecycle.php
+│   ├── portal-nav.php
+│   ├── report-form.php
+│   ├── upload-item-image.php
+│   └── validation.php
+├── models/
+│   ├── ActivityLog.php
+│   ├── Claim.php
+│   ├── Item.php
+│   ├── ItemLifecycle.php
+│   └── ItemMatcher.php
+├── public/
+│   ├── admin/
+│   │   ├── dashboard.php
+│   │   └── users.php
+│   ├── staff/
+│   │   ├── activity-logs.php
+│   │   ├── claims.php
+│   │   ├── dashboard.php
+│   │   ├── items.php
+│   │   └── walk-in-claims.php
+│   ├── assets/
+│   │   ├── branding/deu-logo.webp
+│   │   ├── css/ (app, auth, forms, layout, style)
+│   │   ├── images/ (demo photos and .htaccess)
+│   │   └── js/item-options.js
+│   ├── claim-item.php
+│   ├── close-item.php
+│   ├── contact.php
+│   ├── edit-item.php
+│   ├── edit-profile.php
+│   ├── image.php
+│   ├── item-detail.php
+│   ├── item-matches.php
+│   ├── listings.php
+│   ├── login.php
+│   ├── logout.php
+│   ├── my-claims.php
+│   ├── my-reports.php
+│   ├── notifications.php
+│   ├── profile.php
+│   ├── register.php
+│   ├── report-found.php
+│   └── report-lost.php
+├── uploads/ (.htaccess and items/)
+├── .gitignore
+└── README.md
+```
+
+`config/` provides the PDO connection; `database/` contains schema, seed and maintenance SQL; `includes/` contains shared authentication, validation, navigation and form helpers; `models/` implements item, claim, matching and lifecycle logic; `public/` contains browser entry points. Uploaded user photographs are stored outside `public/`. The unused campus video was removed; no video download is needed.
 
 ---
 
@@ -168,9 +188,17 @@ git clone https://github.com/AnoujPandey/Campus-Lost-Found-System.git
 cd Campus-Lost-Found-System
 ```
 
-For Windows XAMPP, clone the repository inside:
+For Windows XAMPP (PowerShell):
 
-    C:\xampp\htdocs\
+```powershell
+cd C:\xampp\htdocs
+git clone https://github.com/AnoujPandey/Campus-Lost-Found-System.git
+cd Campus-Lost-Found-System
+git switch main
+Copy-Item config/db.example.php config/db.php
+```
+
+The repository requires GitHub access. If you already cloned it, do not clone again; run `git switch main` and `git pull --ff-only origin main` after saving or committing local changes.
 
 ### Step 2: Start XAMPP
 
@@ -198,6 +226,8 @@ Import the following files in order:
 3. database/seed-demo-items.sql (optional)
 4. database/seed-demo-admin.sql (optional, local classroom demonstration only)
 
+In phpMyAdmin, select `campus_lost_found`, open **Import**, choose each SQL file in the order shown, then click **Import**. Do not import `reset-demo-credentials.sql` on a fresh database; it is only for existing demo accounts.
+
 The demonstration script is intended only for local
 development and classroom testing.
 
@@ -212,6 +242,9 @@ On macOS, the scripts can also be imported using:
 
 /Applications/XAMPP/xamppfiles/bin/mysql \
 -u root -p campus_lost_found < database/seed-demo-items.sql
+
+/Applications/XAMPP/xamppfiles/bin/mysql \
+-u root -p campus_lost_found < database/seed-demo-admin.sql
 ```
 
 Do not import the migration script into a fresh installation.
@@ -224,8 +257,7 @@ Copy the example configuration file:
 cp config/db.example.php config/db.php
 ```
 
-For Windows, copy the file manually or use the equivalent
-command for your terminal.
+For Windows, use `Copy-Item config/db.example.php config/db.php` if you have not already created the local configuration. Do not overwrite a working local configuration.
 
 Edit config/db.php and configure:
 
@@ -334,6 +366,8 @@ For the standard local XAMPP installation, open:
 
     http://localhost/Campus-Lost-Found-System/public/listings.php
 
+Login page: `http://localhost/Campus-Lost-Found-System/public/login.php`.
+
 Register an account or use the optional demonstration accounts.
 
 ---
@@ -352,9 +386,24 @@ demonstration accounts.
 
 These credentials apply to newly seeded demonstration accounts.
 
-Existing accounts and passwords are not overwritten by the seed files. To update existing demo accounts in a local classroom database, import `database/reset-demo-credentials.sql` once in phpMyAdmin. It preserves user IDs, reports and claims.
+Existing accounts and passwords are not overwritten by the seed files. To update existing demo accounts in a local classroom database, import `database/reset-demo-credentials.sql` once in phpMyAdmin. It targets only existing demo accounts by email, role and old/new account ID; it preserves user IDs, reports and claims. Back up the database first. If an account ID is already taken by a different account, resolve that conflict before running the reset. Git pulls do not update an existing MySQL database.
 
-This older branch accepts email login; use the main branch for account ID login.
+Log in using the account ID or email.
+
+### Create an administrator account for local demonstration
+
+For a disposable classroom database, optionally import `database/seed-demo-admin.sql` after `seed.sql`. The demo admin ID is `admin` (email `admin_test@example.com`), password `Admin123!`. Never deploy this known account publicly. Alternatively, register a normal account through the application, then promote that account using phpMyAdmin or the MySQL command line:
+
+```sql
+UPDATE users
+SET role_id = (SELECT role_id FROM roles WHERE role_name = 'admin')
+WHERE email = 'YOUR_REGISTERED_EMAIL';
+```
+
+Replace `YOUR_REGISTERED_EMAIL` with the email address you registered.
+Then log out and log back in so the new role is loaded into your session.
+Never promote an account you do not control, and do not use a demo account
+for a production administrator.
 
 WARNING:
 
@@ -375,42 +424,25 @@ duplicating its records under normal sequential use.
 
 ---
 
-## 7. User Roles
+## 7. User Roles and Features
 
-### Guest
+| Role | Capabilities |
+|---|---|
+| Guest | Browse active reports, search/filter, view public item details and images, register, log in and use the contact form |
+| Student (database role `user`) | Report lost/found items, upload photos, view own reports, edit or close eligible reports, submit and cancel pending claims, view matches and claim notifications, edit profile and change password |
+| Staff | Report found items, review and approve/reject claims, record walk-in claims for eligible students, confirm/remove matches, manage handovers and overdue items, view activity logs |
+| Admin | View system totals, manage student/staff roles and account activation, review/mark read/mark replied/delete contact messages, access authorized staff workflows |
 
-- Browse active lost and found reports.
-- Search and filter active reports.
-- View active item details and authorized public photographs.
-- Register or log in.
+### Additional integrated features
 
-### Student / User
-
-- Create lost and found reports.
-- Upload item photographs.
-- Edit and close eligible owned reports.
-- Submit ownership claims.
-- View and cancel personal pending claims.
-- View matching suggestions.
-- View eligible claimed or returned items.
-
-### Staff
-
-- Create found item reports.
-- Cannot submit ownership claims or lost reports.
-- Review ownership claims.
-- Approve or reject pending claims.
-- Confirm and remove eligible item matches.
-- Manage physical item returns.
-- Expire overdue found reports.
-- Review activity logs.
-
-### Administrator
-
-The administrator role is recognized by staff authorization.
-
-Additional administration and contact management features
-are part of the separate administration module.
+- Login using account ID or email, with role-specific redirects.
+- Profile editing and password changes with validation.
+- Personal reports and in-app notifications for confirmed matches and reviewed claims.
+- Staff dashboard with pending claims, active found reports, awaiting handover and overdue counts.
+- Walk-in claim recording: staff verify identity/consent and enter proof for an active student; claims still require normal review.
+- Custom category/location: select **Other (specify)** to enter a new name. The server validates and resolves the value to a database record; JavaScript toggles the input.
+- Admin user management protects administrator accounts from role/status changes through that page.
+- Contact form and admin message management. Marking a message replied records status; the README does not claim automatic email delivery.
 
 ---
 
@@ -653,6 +685,10 @@ to prevent direct file access.
 | public/login.php | User login |
 | public/register.php | Account registration |
 | public/profile.php | User profile |
+| public/edit-profile.php | Edit profile and change password |
+| public/my-reports.php | Personal item reports |
+| public/notifications.php | Confirmed matches and claim updates |
+| public/contact.php | Contact campus administration |
 | public/report-lost.php | Submit lost report |
 | public/report-found.php | Submit found report |
 | public/item-detail.php | View report details |
@@ -660,136 +696,55 @@ to prevent direct file access.
 | public/claim-item.php | Submit ownership claim |
 | public/my-claims.php | Personal claim management |
 | public/item-matches.php | View and manage matches |
+| public/staff/dashboard.php | Staff overview |
+| public/staff/walk-in-claims.php | Record a pending walk-in claim |
 | public/staff/claims.php | Staff claim review |
 | public/staff/items.php | Returns and expiry |
 | public/staff/activity-logs.php | Activity history |
+| public/admin/dashboard.php | Administration and contact messages |
+| public/admin/users.php | Student/staff role and account status management |
+| public/logout.php | End authenticated session |
+| public/close-item.php | Close eligible report |
+| public/image.php | Authorized image delivery |
 
 ---
 
 ## 15. Testing and Verification
 
-The following tests were performed during development.
+### Latest verified checks (November 30, 2026)
 
-### Claim consistency tests
+- The integrated main branch passed [GitHub Actions PHP syntax checking](https://github.com/AnoujPandey/Campus-Lost-Found-System/actions/runs/46283919000) on PHP 8.2 after video removal and the demo credential update (commit `163e57b`).
+- All four published demo password hashes were verified against their respective plaintext demo passwords using PHP password verification.
+- The reset script uses the existing users/roles schema and restricts updates to the named demo accounts.
 
-- Conflicting claim approval prevention.
-- Transaction rollback after invalid approval.
-- Correct claimant approval.
-- Automatic competing claim rejection.
+PHP lint does not exercise the database or browser workflows. The earlier README documented regression checks for claims, matching, item lifecycle, concurrency and image access during development, but those checks were not rerun for the latest integrated version.
 
-Result: All four regression tests passed.
+### Final localhost checklist
 
-### Match lifecycle tests
+- [ ] Start Apache/MySQL and check the PDO connection.
+- [ ] Import the fresh schema and seeds, or back up and update an existing demo database.
+- [ ] Log in as both students, staff and admin; confirm correct role navigation and logout.
+- [ ] Register a new student and test profile editing/password changes.
+- [ ] Report lost/found items with photographs and custom category/location values.
+- [ ] Search/filter reports; verify edit/close permissions and personal reports.
+- [ ] Submit, cancel, approve and reject claims; test duplicate claim prevention.
+- [ ] Verify matching, notifications, walk-in claims, physical handover and activity logging.
+- [ ] Test staff expiration and admin user/contact management.
+- [ ] Verify guest/role restrictions, invalid CSRF handling and direct-image access denial.
 
-- Closure of matched lost reports.
-- Obsolete match removal.
-- Replacement match confirmation.
-- Expiration of matched found reports.
-- Approved handover protection.
-- Completed recovery history preservation.
-- Match removal activity logging.
-
-Result: All seven regression test scenarios passed.
-
-### Fresh installation tests
-
-- Database schema installation.
-- Essential seed installation.
-- Demonstration seed installation.
-- Duplicate seed prevention.
-- Demonstration account authentication.
-- Correct role assignment.
-- Item retrieval.
-- Automatic calculator matching.
-
-Result: All tested fresh installation checks passed.
-
-### Multilingual validation tests
-
-- English, Korean and Nepali text.
-- Mixed-language text.
-- Maximum-length boundaries.
-- Emoji support.
-- Invalid UTF-8 rejection.
-- Prevention of invalid claim insertion.
-
-Result: All 15 tests passed.
-
-### Browser and access tests
-
-Verified workflows include:
-
-- Staff dashboards.
-- Guest and student restrictions.
-- Report owner permissions.
-- Approved claimant permissions.
-- Claim submission and cancellation.
-- Duplicate claim prevention.
-- Staff approval.
-- Automatic competing claim rejection.
-- Match confirmation and removal.
-- Item returns.
-- Linked lost-item recovery.
-- Item expiration.
-- Protected photograph access.
-- Missing and invalid CSRF token rejection.
-
-Result: 64 browser checks passed.
-
-Manual rejection was verified through backend testing;
-the separate manual-rejection browser checklist remains
-to be confirmed.
-
-### Concurrent operation tests
-
-Independent PHP processes were used to test:
-
-1. Two simultaneous claims by the same student.
-2. Two competing approvals for the same found item.
-3. Two competing match confirmations for one lost report.
-
-Result: All three concurrency scenarios passed.
-
-The tests confirmed that only one conflicting operation
-succeeded and database records remained consistent.
-
-These tests do not establish that every possible
-combination of concurrent operations is free of deadlocks.
-
----
-
-### Course-aligned refactoring — November 27, 2026
-
-The implementation was simplified to follow the Web
-Programming II lecture examples more closely.
-
-- Replaced nine anonymous transaction callbacks with
-  explicit beginTransaction(), commit() and rollBack().
-- Simplified matching result sorting using PHP array functions.
-- Removed the unused transaction callback helper.
-- Preserved prepared statements, database locking,
-  authorization checks and activity logging.
-- Retained multilingual input validation.
-
-Post-refactoring verification:
-
-- PHP syntax validation: 38/38 files passed.
-- Functional model regression tests: 12/12 passed.
-- Activity records generated during testing: 23.
-- Manual claim rejection passed at the model level.
-- Matching scores and equal-score ordering verified.
-- Temporary test database removed successfully.
-- Original demonstration database preserved.
-
-The regression tests cover the claims, matching, item
-management, lifecycle and activity logging modules.
-They do not replace full browser or administration testing.
+Run functional checks on a disposable local database before submission. A successful syntax check alone is not proof of full runtime correctness.
 
 ---
 
 ## 16. PHP Syntax Validation
 
-Run from the project root:
+For Windows PowerShell with standard XAMPP, run from the project root:
+
+```powershell
+Get-ChildItem config,includes,models,public -Recurse -Filter *.php | ForEach-Object { & C:\xampp\php\php.exe -l $_.FullName }
+```
+
+For macOS/Linux, run from the project root:
 
 ```bash
 find config includes models public \
@@ -854,7 +809,7 @@ A recommended classroom demonstration:
 13. Verify automatic recovery of the lost report.
 14. Review the activity logs.
 
-A second demonstration can show:
+A second demonstration can show custom categories/locations, account profile editing, notifications, staff walk-in claims, administrator role/status management and contact-message handling, as well as:
 
 - Pending claim cancellation.
 - Competing claim rejection.
@@ -866,8 +821,8 @@ A second demonstration can show:
 ## 19. Known Limitations and Future Improvements
 
 - The system is intended for local academic demonstration.
-- Complete administration and contact workflows are
-  separate development responsibilities.
+- Admin user and contact management exist; complete end-to-end testing of the integrated workflows is still required.
+- Notifications are in-app; automated email delivery is not documented as an implemented feature.
 - The optional seed currently provides eight demonstration
   reports rather than the planned larger dataset.
 - Matching suggestions require human verification.
@@ -924,10 +879,19 @@ Course: Web Programming II
 
 University: Dong-Eui University
 
-Department: Intelligence Computing
+Department: Intelligent Computing
 
 Semester: Fall 2026
 
 Project: Campus Lost & Found System
 
 Developed as a collaborative academic term project.
+
+For a classroom submission, install from `main`, run the checklist above, and keep local database configuration and personal data out of version control.
+## Final integration scope
+
+The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns and expiry screens for the existing recovery workflow.
+
+### Custom category and location
+
+The lost, found and edit forms offer **Other (specify)** for both category and location. Enter a public, descriptive name (up to 100 and 150 characters respectively). The server validates the name, reuses an existing lookup row or creates a new one, and saves the item's foreign keys in the same transaction. Custom names become shared options for future reports and filters; do not enter personal information. No new tables, columns or migration are required. Existing placeholder rows named Other/Others are represented by the manual option in the report forms.
