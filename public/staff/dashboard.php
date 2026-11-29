@@ -22,6 +22,16 @@ claim_header('Staff dashboard', '../');
     <a class="app-btn app-btn-secondary" href="walk-in-claims.php">Record walk-in claim</a>
 </section>
 <section class="claim-card">
+    <h2>Found report verification</h2>
+    <p>Student-submitted found reports remain private until staff verify them.</p>
+    <a class="app-btn" href="verify-found.php">Review pending found reports</a>
+</section>
+<section class="claim-card">
+    <h2>Physical found-item receipt</h2>
+    <p>Record the receiving staff member, receipt date and storage location against the existing report.</p>
+    <a class="app-btn" href="receive-found.php">Receive found item</a>
+</section>
+<section class="claim-card">
     <h2>Active found reports: <?= $active ?></h2>
     <a class="app-btn" href="../report-found.php">Record found item</a>
     <a class="app-btn app-btn-secondary" href="../listings.php?type=found">Browse found reports</a>
