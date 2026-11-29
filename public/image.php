@@ -22,7 +22,11 @@ $demoImages = [
     'id.jpeg',
     'keys.jpeg',
     'phone.jpeg',
-    'wallet.jpeg'
+    'wallet.jpeg',
+    'demo-overdue-umbrella.jpeg',
+    'demo-overdue-bottle.jpeg',
+    'demo-overdue-glasses.jpeg',
+    'demo-overdue-notebook.jpeg'
 ];
 
 // Determine the image location

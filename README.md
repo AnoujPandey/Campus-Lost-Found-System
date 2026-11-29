@@ -417,7 +417,7 @@ A fresh demonstration database contains:
 - 6 categories
 - 6 campus locations
 - 4 lost reports
-- 4 found reports
+- 8 found reports (4 recent and 4 overdue, initially active)
 
 The demonstration seed can be imported repeatedly without
 duplicating its records under normal sequential use.
@@ -576,6 +576,10 @@ During expiration:
 - Obsolete confirmed matches are removed.
 - Related lost reports remain active.
 - All affected operations are recorded in activity logs.
+
+### Demonstration of expiry and donation
+
+The optional demo seed includes a folding umbrella, water bottle, black frame eyeglasses and spiral notebook with both the report creation timestamp and incident date aged 35, 40, 45 and 50 days respectively. All four start active and appear in Staff > Overdue items. Staff can expire them and then record an authorized completed donation. The original calculator pair stays recent. Re-importing the seed does not reset existing reports or donation history. Illustrative Wikimedia Commons photo attribution is in `public/assets/images/DEMO-PHOTO-CREDITS.md`. The JPEGs must be present before distributing the project; the optional `scripts/download-overdue-demo-photos.sh` retrieves them on macOS if missing.
 
 ### Donation after expiry
 
@@ -827,8 +831,7 @@ A second demonstration can show custom categories/locations, account profile edi
 - The system is intended for local academic demonstration.
 - Admin user and contact management exist; complete end-to-end testing of the integrated workflows is still required.
 - Notifications are in-app; automated email delivery is not documented as an implemented feature.
-- The optional seed currently provides eight demonstration
-  reports rather than the planned larger dataset.
+- The optional seed provides 12 illustrative demonstration reports; larger-dataset performance testing is still required.
 - Matching suggestions require human verification.
 - Expiration requires manual staff approval.
 - Donation records a completed authorized physical donation; it does not manage recipient details or authorize disposal.
