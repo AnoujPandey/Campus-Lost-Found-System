@@ -100,6 +100,8 @@ and MariaDB 10.4.
     |   |-- schema.sql
     |   |-- seed.sql
     |   |-- seed-demo-items.sql
+    |   |-- seed-demo-admin.sql
+    |   |-- reset-demo-credentials.sql
     |   |-- migrate-claims.sql
     |
     |-- includes/
@@ -194,6 +196,7 @@ Import the following files in order:
 1. database/schema.sql
 2. database/seed.sql
 3. database/seed-demo-items.sql (optional)
+4. database/seed-demo-admin.sql (optional, local classroom demonstration only)
 
 The demonstration script is intended only for local
 development and classroom testing.
@@ -340,15 +343,18 @@ Register an account or use the optional demonstration accounts.
 The optional seed-demo-items.sql script creates three
 demonstration accounts.
 
-| Role | Email | Password |
-|---|---|---|
-| Student / Lost Reporter | lost_test@example.com | CampusLostDemo!2026 |
-| Student / Found Reporter | found_test@example.com | CampusFoundDemo!2026 |
-| Staff | staff_test@example.com | CampusStaffDemo!2026 |
+| Role | Account ID | Email | Password |
+|---|---|---|---|
+| Student / Lost Reporter | student1 | lost_test@example.com | Student123! |
+| Student / Found Reporter | student2 | found_test@example.com | Student123! |
+| Staff | staff | staff_test@example.com | Staff123! |
+| Admin (optional) | admin | admin_test@example.com | Admin123! |
 
 These credentials apply to newly seeded demonstration accounts.
 
-Existing accounts and passwords are not overwritten.
+Existing accounts and passwords are not overwritten by the seed files. To update existing demo accounts in a local classroom database, import `database/reset-demo-credentials.sql` once in phpMyAdmin. It preserves user IDs, reports and claims.
+
+This older branch accepts email login; use the main branch for account ID login.
 
 WARNING:
 
@@ -358,7 +364,7 @@ Never use these accounts in a production deployment.
 A fresh demonstration database contains:
 
 - 3 roles
-- 3 demonstration users
+- 3 demonstration users (4 if the optional admin seed is imported)
 - 6 categories
 - 6 campus locations
 - 4 lost reports
