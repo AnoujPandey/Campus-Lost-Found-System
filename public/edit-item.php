@@ -30,7 +30,7 @@ $item = ($id && $id > 0)
 if (
     !$item ||
     (int) $item['user_id'] !== (int) $user['user_id'] ||
-    $item['item_status'] !== 'active'
+    !in_array($item['item_status'], ['active', 'pending_verification'], true)
 ) {
     http_response_code(404);
     exit('Item not found or you do not have permission to edit it.');

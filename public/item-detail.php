@@ -377,6 +377,23 @@ claim_header('Item details');
         </div>
     </div>
 
+    <?php if (!empty($item['received_at'])): ?>
+        <div class="detail-info" aria-label="Physical custody details">
+            <div class="detail-info-row">
+                <span class="detail-label">Received by staff</span>
+                <span class="detail-value"><?= claim_e($item['received_by_name'] ?? 'Staff account') ?></span>
+            </div>
+            <div class="detail-info-row">
+                <span class="detail-label">Physical receipt date</span>
+                <span class="detail-value"><?= claim_e($item['received_at']) ?></span>
+            </div>
+            <div class="detail-info-row">
+                <span class="detail-label">Storage location</span>
+                <span class="detail-value"><?= claim_e($item['storage_location']) ?></span>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <div class="detail-description">
         <h3>Description</h3>
 
@@ -462,6 +479,11 @@ claim_header('Item details');
             <div class="claim-notice">
                 Ownership has been approved. The item is
                 awaiting physical handover.
+            </div>
+
+        <?php elseif ($item['item_status'] === 'pending_verification'): ?>
+            <div class="claim-notice">
+                This found report is awaiting staff verification. It is not visible in public listings and cannot be claimed yet.
             </div>
 
         <?php elseif ($item['item_status'] === 'expired'): ?>

@@ -104,6 +104,7 @@ Campus-Lost-Found-System/
 │   ├── db.example.php
 │   └── db.php (local only; copy from example)
 ├── database/
+│   ├── migrate-found-receipt.sql (existing database only)
 │   ├── schema.sql
 │   ├── seed-demo-admin.sql
 │   ├── seed-demo-items.sql
@@ -579,7 +580,7 @@ The optional demo seed includes a folding umbrella, water bottle, black frame ey
 
 ### Donation after expiry
 
-Authorized staff (including administrators with staff access) can open the Expired items section and mark an expired found item as donated only after confirming that campus authorization and the physical donation are complete. Active, claimed, returned, closed and lost reports cannot be donated. Pending or approved claims block donation. A successful action moves the report to the Donated items history and records the staff actor, item, timestamp and `expired` → `donated` transition in the activity log. The operation is transactional and repeat donation is rejected. Reports and historical records are retained; no automatic physical disposal, custody tracking or donation-recipient registry is provided. No database migration is required.
+Authorized staff (including administrators with staff access) can open the Expired items section and mark an expired found item as donated only after confirming that campus authorization and the physical donation are complete. Active, claimed, returned, closed and lost reports cannot be donated. Pending or approved claims block donation. A successful action moves the report to the Donated items history and records the staff actor, item, timestamp and `expired` → `donated` transition in the activity log. The operation is transactional and repeat donation is rejected. Reports and historical records are retained; no automatic physical disposal or donation-recipient registry is provided. The donation action itself requires no additional migration beyond the installed schema.
 
 ---
 
@@ -704,6 +705,8 @@ to prevent direct file access.
 | public/staff/walk-in-claims.php | Record a pending walk-in claim |
 | public/staff/claims.php | Staff claim review |
 | public/staff/items.php | Returns, expiry and donation history |
+| public/staff/verify-found.php | Verify student-submitted found reports |
+| public/staff/receive-found.php | Record walk-in items and physical receipt of existing reports |
 | public/staff/activity-logs.php | Activity history |
 | public/admin/dashboard.php | Administration and contact messages |
 | public/admin/users.php | Student/staff role and account status management |
@@ -887,8 +890,19 @@ Developed as a collaborative academic term project.
 For a classroom submission, install from `main`, run the checklist above, and keep local database configuration and personal data out of version control.
 ## Final integration scope
 
-The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff found-report form records a report, not physical custody. Report verification gates and separate custody records are not implemented in this schema. Use the staff claims, returns, expiry and donation screens for the existing recovery workflow.
+The application uses the original nine-table schema. Walk-in claims use the same student ownership and pending review rules as online claims; the staff recorder is identified in `activity_logs`. Notifications are live views of existing claims and confirmed matches, not emails or a separate notification table. The staff workflow now verifies student-submitted found reports and records physical custody on the existing item row, including receiving staff, receipt timestamp and storage location. Use the staff claims, returns, expiry and donation screens for the existing recovery workflow.
 
 ### Custom category and location
 
 The lost, found and edit forms offer **Other (specify)** for both category and location. Enter a public, descriptive name (up to 100 and 150 characters respectively). The server validates the name, reuses an existing lookup row or creates a new one, and saves the item's foreign keys in the same transaction. Custom names become shared options for future reports and filters; do not enter personal information. No new tables, columns or migration are required. Existing placeholder rows named Other/Others are represented by the manual option in the report forms.
+
+ 
+## Found-report verification and physical receipt
+
+Student-submitted found reports are stored with the `pending_verification` status. They are excluded from public active listings and claim flows until authorized staff verify them. Staff can review these reports at `public/staff/verify-found.php`.
+
+Staff can record a walk-in physical found item at `public/staff/receive-found.php`, including the receiving staff account, receipt timestamp and storage location. If a student has already reported the item online, staff must select that existing report in the first form; the application updates its custody fields and does not create another item row. Physical receipt of a pending student report also verifies it.
+
+### Existing database upgrade
+
+Back up the database first, then run `database/migrate-found-receipt.sql` exactly once against the existing `campus_lost_found` database. Fresh installations receive the same columns and status from `database/schema.sql`. Existing active found reports remain active; only newly submitted student found reports enter pending verification.

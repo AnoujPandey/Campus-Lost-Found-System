@@ -357,4 +357,66 @@ class ItemLifecycle
             throw $e;
         }
     }
+
+    // Staff verification makes a student-submitted found report public.
+    public function verifyFoundReport(int $itemId, int $staffId): void
+    {
+        claim_actor($this->db, $staffId, true);
+        $this->db->beginTransaction();
+        try {
+            $item = $this->lockItem($itemId);
+            if ($item['item_type'] !== 'found' || $item['item_status'] !== 'pending_verification') {
+                throw new DomainException('Only unverified student found reports can be verified.');
+            }
+            $this->changeStatus($itemId, $staffId, 'pending_verification', 'active', 'Student found report verified by staff');
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    // Record custody against an existing report, avoiding duplicate item records.
+    public function recordPhysicalReceipt(int $itemId, int $staffId, string $storageLocation): void
+    {
+        claim_actor($this->db, $staffId, true);
+        $storageLocation = trim($storageLocation);
+        if ($storageLocation === '' || mb_strlen($storageLocation) > 150) {
+            throw new InvalidArgumentException('Enter a storage location of up to 150 characters.');
+        }
+        $this->db->beginTransaction();
+        try {
+            $item = $this->lockItem($itemId);
+            if ($item['item_type'] !== 'found' || !in_array($item['item_status'], ['active', 'pending_verification'], true)) {
+                throw new DomainException('Only active or unverified found reports can be received.');
+            }
+            if (!empty($item['received_at'])) {
+                throw new DomainException('Physical receipt has already been recorded for this report.');
+            }
+            if ($item['item_status'] === 'pending_verification') {
+                $this->changeStatus($itemId, $staffId, 'pending_verification', 'active', 'Found report verified during physical receipt');
+            }
+            claim_sql(
+                $this->db,
+                "UPDATE items
+                 SET received_by_staff_id = ?,
+                     received_at = CURRENT_TIMESTAMP,
+                     storage_location = ?
+                 WHERE item_id = ? AND received_at IS NULL",
+                [$staffId, $storageLocation, $itemId]
+            );
+            $this->log->create([
+                'user_id' => $staffId,
+                'item_id' => $itemId,
+                'action' => 'Physical found item received; stored at ' . $storageLocation,
+                'old_status' => 'active',
+                'new_status' => 'active'
+            ]);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
 }
