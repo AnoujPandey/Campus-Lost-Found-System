@@ -575,7 +575,7 @@ During expiration:
 
 ### Demonstration of expiry and donation
 
-The optional demo seed includes a folding umbrella, water bottle, black frame eyeglasses and spiral notebook with both the report creation timestamp and incident date aged 35, 40, 45 and 50 days respectively. All four start active and appear in Staff > Overdue items. Staff can expire them and then record an authorized completed donation. The original calculator pair stays recent. Re-importing the seed does not reset existing reports or donation history. Illustrative Wikimedia Commons photo attribution is in `public/assets/images/DEMO-PHOTO-CREDITS.md`. The JPEGs must be present before distributing the project; the optional `scripts/download-overdue-demo-photos.sh` retrieves them on macOS if missing.
+The optional demo seed includes a folding umbrella, water bottle, black frame eyeglasses and spiral notebook with both the report creation timestamp and incident date aged 35, 40, 45 and 50 days respectively. All four start active and appear in Staff > Overdue items. Staff can expire them and then record an authorized completed donation. The original calculator pair stays recent. Re-importing the seed does not reset existing reports or donation history. Illustrative Wikimedia Commons photo attribution is in `public/assets/images/DEMO-PHOTO-CREDITS.md`. All required demonstration photographs are included in the repository and are available offline.
 
 ### Donation after expiry
 
