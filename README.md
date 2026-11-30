@@ -5,12 +5,11 @@ for the Web Programming II term project at Dong-Eui University.
 
 The system allows students to report lost and found belongings,
 search existing reports, submit ownership claims and track their
-recovery. Campus staff can review claims, confirm matches,
-manage item returns, expire overdue found reports and record authorized donations after expiry. Administrators manage student/staff accounts and contact messages.
+recovery. Campus staff can verify student-submitted found reports, record physical receipt and storage locations, review claims, confirm matches, manage item returns, expire overdue active found reports and record authorized donations after expiry. Administrators manage student/staff accounts and contact messages.
 
 **Course:** Web Programming II · Dong-Eui University · Fall 2026
 
-**Reference branch:** `main` (integrated project, updated November 30, 2026). This README documents the integrated version on both branches. The older `kabiraj` branch does not contain every feature described below and accepts email login rather than account ID login. For installation and demonstration, use `main`.
+**Reference branch:** `main` (integrated project, December 1, 2026). This README documents the current main branch only. For installation, collaboration and classroom demonstration, use `main`.
 
 ---
 
@@ -95,21 +94,24 @@ PHP 8.2 is the version used by the GitHub Actions syntax workflow. XAMPP with PH
 
 ## 4. Project Structure
 
-Main branch (placeholder files omitted; asset folders summarized):
+Tracked files on `main` (local `config/db.php` is intentionally excluded):
 
 ```text
 Campus-Lost-Found-System/
-├── .github/workflows/php-lint.yml
+├── .github/
+│   └── workflows/
+│       └── php-lint.yml
 ├── config/
-│   ├── db.example.php
-│   └── db.php (local only; copy from example)
+│   ├── .gitkeep
+│   └── db.example.php
 ├── database/
-│   ├── migrate-found-receipt.sql (existing database only)
+│   ├── migrate-found-receipt.sql
 │   ├── schema.sql
 │   ├── seed-demo-admin.sql
 │   ├── seed-demo-items.sql
 │   └── seed.sql
 ├── includes/
+│   ├── .gitkeep
 │   ├── auth-form.php
 │   ├── auth.php
 │   ├── claim-access.php
@@ -126,6 +128,7 @@ Campus-Lost-Found-System/
 │   ├── upload-item-image.php
 │   └── validation.php
 ├── models/
+│   ├── .gitkeep
 │   ├── ActivityLog.php
 │   ├── Claim.php
 │   ├── Item.php
@@ -133,19 +136,42 @@ Campus-Lost-Found-System/
 │   └── ItemMatcher.php
 ├── public/
 │   ├── admin/
+│   │   ├── .gitkeep
 │   │   ├── dashboard.php
 │   │   └── users.php
+│   ├── assets/
+│   │   ├── branding/
+│   │   │   └── deu-logo.webp
+│   │   ├── css/
+│   │   │   ├── app.css
+│   │   │   ├── auth.css
+│   │   │   ├── forms.css
+│   │   │   ├── layout.css
+│   │   │   └── style.css
+│   │   ├── images/
+│   │   │   ├── .htaccess
+│   │   │   ├── backpack.jpeg
+│   │   │   ├── demo-overdue-bottle.jpeg
+│   │   │   ├── demo-overdue-glasses.jpeg
+│   │   │   ├── demo-overdue-notebook.jpeg
+│   │   │   ├── demo-overdue-umbrella.jpeg
+│   │   │   ├── DEMO-PHOTO-CREDITS.md
+│   │   │   ├── earbuds.jpeg
+│   │   │   ├── id.jpeg
+│   │   │   ├── keys.jpeg
+│   │   │   ├── phone.jpeg
+│   │   │   └── wallet.jpeg
+│   │   └── js/
+│   │       └── item-options.js
 │   ├── staff/
+│   │   ├── .gitkeep
 │   │   ├── activity-logs.php
 │   │   ├── claims.php
 │   │   ├── dashboard.php
 │   │   ├── items.php
+│   │   ├── receive-found.php
+│   │   ├── verify-found.php
 │   │   └── walk-in-claims.php
-│   ├── assets/
-│   │   ├── branding/deu-logo.webp
-│   │   ├── css/ (app, auth, forms, layout, style)
-│   │   ├── images/ (demo photos and .htaccess)
-│   │   └── js/item-options.js
 │   ├── claim-item.php
 │   ├── close-item.php
 │   ├── contact.php
@@ -164,12 +190,16 @@ Campus-Lost-Found-System/
 │   ├── register.php
 │   ├── report-found.php
 │   └── report-lost.php
-├── uploads/ (.htaccess and items/)
+├── uploads/
+│   ├── items/
+│   │   └── .gitkeep
+│   ├── .gitkeep
+│   └── .htaccess
 ├── .gitignore
 └── README.md
 ```
 
-`config/` provides the PDO connection; `database/` contains schema and seed SQL; `includes/` contains shared authentication, validation, navigation and form helpers; `models/` implements item, claim, matching and lifecycle logic; `public/` contains browser entry points. Uploaded user photographs are stored outside `public/`. The unused campus video was removed; no video download is needed.
+`config/` provides the PDO connection; `database/` contains the fresh-install schema, seed SQL and a one-time upgrade script for existing installations; `includes/` contains shared authentication, validation, navigation and form helpers; `models/` implements item, claim, matching and lifecycle logic; `public/` contains browser entry points. Uploaded user photographs are stored outside `public/`. The unused campus video was removed; no video download is needed.
 
 ---
 
@@ -194,7 +224,7 @@ cd C:\xampp\htdocs
 git clone https://github.com/AnoujPandey/Campus-Lost-Found-System.git
 cd Campus-Lost-Found-System
 git switch main
-Copy-Item config/db.example.php config/db.php
+if (-not (Test-Path config/db.php)) { Copy-Item config/db.example.php config/db.php }
 ```
 
 The repository requires GitHub access. If you already cloned it, do not clone again; run `git switch main` and `git pull --ff-only origin main` after saving or committing local changes.
@@ -225,7 +255,7 @@ Import the following files in order:
 3. database/seed-demo-items.sql (optional)
 4. database/seed-demo-admin.sql (optional, local classroom demonstration only)
 
-In phpMyAdmin, select `campus_lost_found`, open **Import**, choose each SQL file in the order shown, then click **Import**.
+In phpMyAdmin, select `campus_lost_found`, open **Import**, choose each SQL file in the order shown, then click **Import**. The four files above are sufficient for a fresh classroom installation. Do **not** import `database/migrate-found-receipt.sql` on a fresh database or on one already upgraded. See Section 17 for existing installations.
 
 The demonstration script is intended only for local
 development and classroom testing.
@@ -248,10 +278,10 @@ On macOS, the scripts can also be imported using:
 
 ### Step 5: Configure the database connection
 
-Copy the example configuration file:
+Copy the example configuration file only if the local file does not already exist:
 
 ```bash
-cp config/db.example.php config/db.php
+[ -f config/db.php ] || cp config/db.example.php config/db.php
 ```
 
 For Windows, use `Copy-Item config/db.example.php config/db.php` if you have not already created the local configuration. Do not overwrite a working local configuration.
@@ -426,8 +456,8 @@ duplicating its records under normal sequential use.
 | Role | Capabilities |
 |---|---|
 | Guest | Browse active reports, search/filter, view public item details and images, register, log in and use the contact form |
-| Student (database role `user`) | Report lost/found items, upload photos, view own reports, edit or close eligible reports, submit and cancel pending claims, view matches and claim notifications, edit profile and change password |
-| Staff | Report found items, review and approve/reject claims, record walk-in claims for eligible students, confirm/remove matches, manage handovers, overdue items and donations, view activity logs |
+| Student (database role `user`) | Report lost/found items (student found reports require staff verification), upload photos, view own reports, edit or close eligible reports, submit and cancel pending claims, view matches and claim notifications, edit profile and change password |
+| Staff | Verify student found reports, receive physical items and record storage locations, report found items, review and approve/reject claims, record walk-in claims for eligible students, confirm/remove matches, manage handovers, overdue items and donations, view activity logs |
 | Admin | View system totals, manage student/staff roles and account activation, review/mark read/mark replied/delete contact messages, access authorized staff workflows |
 
 ### Additional integrated features
@@ -435,7 +465,7 @@ duplicating its records under normal sequential use.
 - Login using account ID or email, with role-specific redirects.
 - Profile editing and password changes with validation.
 - Personal reports and in-app notifications for confirmed matches and reviewed claims.
-- Staff dashboard with pending claims, active found reports, awaiting handover and overdue counts.
+- Staff dashboard with pending claims, active found reports, awaiting handover and overdue counts, plus links to found-report verification and physical receipt.
 - Walk-in claim recording: staff verify identity/consent and enter proof for an active student; claims still require normal review.
 - Custom category/location: select **Other (specify)** to enter a new name. The server validates and resolves the value to a database record; JavaScript toggles the input.
 - Admin user management protects administrator accounts from role/status changes through that page.
@@ -521,6 +551,7 @@ approving the claim.
 Supported database item statuses:
 
     active
+    pending_verification
     claimed
     returned
     closed
@@ -529,11 +560,17 @@ Supported database item statuses:
 
 Implemented lifecycle transitions:
 
+    pending_verification -> active (staff verification or physical receipt)
+    active -> pending_verification (found report edited; reverification required)
     active -> claimed -> returned
-    active -> closed
-    active -> expired -> donated
+    active or pending_verification -> closed (eligible owner action)
+    active -> expired -> donated (found items only)
 
 Donation is a separate manual staff action, not an automatic result of expiration.
+
+### Found-report verification and physical receipt
+
+Student-submitted found reports start as `pending_verification`; lost reports and staff-submitted found reports start active. Pending reports are excluded from public listings, matching and claims; authorized staff and the owner can access their details. Staff use `public/staff/verify-found.php` to verify reports or `public/staff/receive-found.php` to record physical receipt. Receiving a pending report also verifies it. For an existing online report, select its existing ID rather than creating another report. Walk-in intake creates a staff-owned found report and then records its receipt. Receipt stores the receiving staff ID, timestamp and storage location (up to 150 characters); repeated receipt is rejected. Editing an active found report requires reverification and cancels its pending claims and releases confirmed matches. Pending reports may be edited by their owner through the authorized edit endpoint; the My Reports shortcut currently appears only for active reports. Verification alone does not prove physical custody; record receipt separately when applicable. Existing active reports and seeded active reports are not retroactively made pending.
 
 ### Item returns
 
@@ -548,7 +585,7 @@ Completed recovery matches are preserved as history.
 
 ### Report closure
 
-Owners may close their active reports.
+The owner-only closure endpoint accepts eligible active or pending-verification reports, subject to lifecycle restrictions.
 
 Pending claims associated with a closed report are cancelled.
 
@@ -559,8 +596,7 @@ handover cannot be closed by the owner.
 
 ### Thirty-day expiry
 
-Found items become eligible for expiry 30 days after
-their report creation timestamp.
+Active found items become eligible for expiry 30 days after their report creation timestamp (not the incident or verification date). Pending-verification reports are not included in the active overdue queue.
 
 Staff must manually confirm expiration.
 
@@ -600,6 +636,7 @@ The activity log records:
 - Report closure.
 - Item expiration.
 - Completed donation recording.
+- Staff verification, physical receipt and found-report reverification, including affected pending claims.
 
 Each record contains:
 
@@ -626,11 +663,13 @@ The database contains nine main tables.
 | users | Accounts and authentication |
 | categories | Item categories |
 | locations | Campus locations |
-| items | Lost and found reports |
+| items | Lost and found reports, verification status and physical receipt fields |
 | claims | Ownership requests and reviews |
 | matches | Confirmed lost/found relationships |
 | activity_logs | Operational audit history |
 | contact_messages | Contact message storage |
+
+The `items` table includes nullable `received_by_staff_id` (foreign key to `users.user_id`), `received_at` and `storage_location`. No extra custody table is required.
 
 The schema uses:
 
@@ -718,10 +757,12 @@ to prevent direct file access.
 
 ## 15. Testing and Verification
 
-### Latest verified checks (November 30, 2026)
+### Latest recorded checks (December 1, 2026)
 
 - The integrated main branch passed [GitHub Actions PHP syntax checking](https://github.com/AnoujPandey/Campus-Lost-Found-System/actions/runs/46283919000) on PHP 8.2 after video removal and the demo credential update (commit `163e57b`).
 - All four published demo password hashes were verified against their respective plaintext demo passwords using PHP password verification.
+
+The team’s local XAMPP terminal output for merge commit `a60d609` reported no PHP syntax errors in all 49 local PHP files (including the untracked `config/db.php`). The existing classroom test database was backed up and successfully migrated; the new status, three receipt columns and staff foreign key were confirmed. These are recorded local checks, not a new independent runtime test.
 
 PHP lint does not exercise the database or browser workflows. The earlier README documented regression checks for claims, matching, item lifecycle, concurrency and image access during development, but those checks were not rerun for the latest integrated version.
 
@@ -732,6 +773,7 @@ PHP lint does not exercise the database or browser workflows. The earlier README
 - [ ] Log in as both students, staff and admin; confirm correct role navigation and logout.
 - [ ] Register a new student and test profile editing/password changes.
 - [ ] Report lost/found items with photographs and custom category/location values.
+- [ ] Confirm pending found reports are hidden from guests and other students; test staff verification, existing-report receipt, duplicate receipt rejection, walk-in intake and edit/reverification.
 - [ ] Search/filter reports; verify edit/close permissions and personal reports.
 - [ ] Submit, cancel, approve and reject claims; test duplicate claim prevention.
 - [ ] Verify matching, notifications, walk-in claims, physical handover and activity logging.
@@ -776,9 +818,15 @@ Example for macOS XAMPP:
 > ~/Desktop/campus_lost_found_backup.sql
 ```
 
-Legacy database migration scripts remain available in Git history. Review the existing schema and back up data before applying any legacy migration statements.
+For an existing database created before verification/receipt support, inspect `SHOW CREATE TABLE items;` and back it up before running `database/migrate-found-receipt.sql` exactly once against the actual configured database. It adds the `pending_verification` enum value, three receipt columns, a receipt index and staff foreign key. If those changes already exist, skip the migration; if partially applied, inspect and resolve the schema before proceeding. A fresh installation uses `schema.sql` and never needs this migration. Older retired migration and credential-reset scripts remain in Git history.
 
-Import missing tables from schema.sql where appropriate.
+Example (replace the database name if your local configuration differs):
+
+```bash
+/Applications/XAMPP/xamppfiles/bin/mysql -h 127.0.0.1 -u root -p campus_lost_found < database/migrate-found-receipt.sql
+```
+
+Use `-p` only when a password is configured. A Git pull alone does not change the database.
 
 Test migrations and backup restoration on a separate
 database before modifying important demonstration data.
@@ -799,16 +847,15 @@ A recommended classroom demonstration:
 2. Create a lost-item report.
 3. Log in as the found-item reporter.
 4. Create a corresponding found-item report.
-5. Log in as staff.
-6. Review automatic matching suggestions.
-7. Confirm the matching pair.
-8. Log in as the lost-item reporter.
-9. Submit ownership proof.
-10. Log in as staff.
-11. Approve the ownership claim.
-12. Mark the found item as returned.
-13. Verify automatic recovery of the lost report.
-14. Review the activity logs.
+5. Confirm that the found report is awaiting staff verification and is absent from public listings.
+6. Log in as staff and open **Verify Found Reports** or **Receive Found Item**.
+7. Verify the report and record the existing report's physical receipt and storage location; receipt alone also activates a pending report.
+8. Review automatic matching suggestions and confirm the matching pair.
+9. Log in as the lost-item reporter and submit ownership proof.
+10. Log in as staff and approve the ownership claim.
+11. Complete physical handover and mark the found item as returned.
+12. Verify the linked lost report is returned and review the activity logs.
+13. In Returns & Expiry, expire a seeded overdue active found report, then record an authorized completed donation.
 
 A second demonstration can show custom categories/locations, account profile editing, notifications, staff walk-in claims, administrator role/status management and contact-message handling, as well as:
 
@@ -828,7 +875,8 @@ A second demonstration can show custom categories/locations, account profile edi
 - Matching suggestions require human verification.
 - Expiration requires manual staff approval.
 - Donation records a completed authorized physical donation; it does not manage recipient details or authorize disposal.
-- Concurrency testing covers selected conflicting operations.
+- Earlier development checks covered selected conflicting operations; the integrated verification/receipt workflow still needs regression testing.
+- Walk-in creation and receipt are separate transactions; if receipt fails after creation, staff should locate and receive the existing report rather than create a duplicate.
 - Backup restoration and large-dataset performance testing
   require additional verification.
 - Sensitive demonstration photographs should be removed
@@ -879,7 +927,7 @@ Course: Web Programming II
 
 University: Dong-Eui University
 
-Department: Intelligent Computing
+Department: Intelligence Computing
 
 Semester: Fall 2026
 
@@ -895,14 +943,3 @@ The application uses the original nine-table schema. Walk-in claims use the same
 ### Custom category and location
 
 The lost, found and edit forms offer **Other (specify)** for both category and location. Enter a public, descriptive name (up to 100 and 150 characters respectively). The server validates the name, reuses an existing lookup row or creates a new one, and saves the item's foreign keys in the same transaction. Custom names become shared options for future reports and filters; do not enter personal information. No new tables, columns or migration are required. Existing placeholder rows named Other/Others are represented by the manual option in the report forms.
-
- 
-## Found-report verification and physical receipt
-
-Student-submitted found reports are stored with the `pending_verification` status. They are excluded from public active listings and claim flows until authorized staff verify them. Staff can review these reports at `public/staff/verify-found.php`.
-
-Staff can record a walk-in physical found item at `public/staff/receive-found.php`, including the receiving staff account, receipt timestamp and storage location. If a student has already reported the item online, staff must select that existing report in the first form; the application updates its custody fields and does not create another item row. Physical receipt of a pending student report also verifies it.
-
-### Existing database upgrade
-
-Back up the database first, then run `database/migrate-found-receipt.sql` exactly once against the existing `campus_lost_found` database. Fresh installations receive the same columns and status from `database/schema.sql`. Existing active found reports remain active; only newly submitted student found reports enter pending verification.
