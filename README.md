@@ -764,12 +764,14 @@ to prevent direct file access.
 
 The team’s local XAMPP terminal output for merge commit `a60d609` reported no PHP syntax errors in all 49 local PHP files (including the untracked `config/db.php`). The existing classroom test database was backed up and successfully migrated; the new status, three receipt columns and staff foreign key were confirmed. These are recorded local checks, not a new independent runtime test.
 
+The team also completed a clean XAMPP installation on December 1, 2026 using commit `21797d9`. All four fresh-install SQL files imported successfully into a separate local database. The verification output confirmed nine tables, four demonstration accounts, four active lost reports, eight active found reports, all seven item statuses and the three physical receipt columns. A request to `public/listings.php` returned HTTP 200. This confirms the fresh-install setup and initial page response; it does not establish that every browser workflow passes.
+
 PHP lint does not exercise the database or browser workflows. The earlier README documented regression checks for claims, matching, item lifecycle, concurrency and image access during development, but those checks were not rerun for the latest integrated version.
 
 ### Final localhost checklist
 
-- [ ] Start Apache/MySQL and check the PDO connection.
-- [ ] Import the fresh schema and seeds, or back up and update an existing demo database.
+- [x] Start Apache/MySQL and check the PDO connection (local listings request returned HTTP 200).
+- [x] Import the fresh schema and all three seed files; separately back up and migrate the earlier test database.
 - [ ] Log in as both students, staff and admin; confirm correct role navigation and logout.
 - [ ] Register a new student and test profile editing/password changes.
 - [ ] Report lost/found items with photographs and custom category/location values.
