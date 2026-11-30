@@ -104,8 +104,6 @@ Campus-Lost-Found-System/
 │   ├── db.example.php
 │   └── db.php (local only; copy from example)
 ├── database/
-│   ├── migrate-claims.sql
-│   ├── reset-demo-credentials.sql
 │   ├── schema.sql
 │   ├── seed-demo-admin.sql
 │   ├── seed-demo-items.sql
@@ -170,7 +168,7 @@ Campus-Lost-Found-System/
 └── README.md
 ```
 
-`config/` provides the PDO connection; `database/` contains schema, seed and maintenance SQL; `includes/` contains shared authentication, validation, navigation and form helpers; `models/` implements item, claim, matching and lifecycle logic; `public/` contains browser entry points. Uploaded user photographs are stored outside `public/`. The unused campus video was removed; no video download is needed.
+`config/` provides the PDO connection; `database/` contains schema and seed SQL; `includes/` contains shared authentication, validation, navigation and form helpers; `models/` implements item, claim, matching and lifecycle logic; `public/` contains browser entry points. Uploaded user photographs are stored outside `public/`. The unused campus video was removed; no video download is needed.
 
 ---
 
@@ -226,7 +224,7 @@ Import the following files in order:
 3. database/seed-demo-items.sql (optional)
 4. database/seed-demo-admin.sql (optional, local classroom demonstration only)
 
-In phpMyAdmin, select `campus_lost_found`, open **Import**, choose each SQL file in the order shown, then click **Import**. Do not import `reset-demo-credentials.sql` on a fresh database; it is only for existing demo accounts.
+In phpMyAdmin, select `campus_lost_found`, open **Import**, choose each SQL file in the order shown, then click **Import**.
 
 The demonstration script is intended only for local
 development and classroom testing.
@@ -246,8 +244,6 @@ On macOS, the scripts can also be imported using:
 /Applications/XAMPP/xamppfiles/bin/mysql \
 -u root -p campus_lost_found < database/seed-demo-admin.sql
 ```
-
-Do not import the migration script into a fresh installation.
 
 ### Step 5: Configure the database connection
 
@@ -386,7 +382,7 @@ demonstration accounts.
 
 These credentials apply to newly seeded demonstration accounts.
 
-Existing accounts and passwords are not overwritten by the seed files. To update existing demo accounts in a local classroom database, import `database/reset-demo-credentials.sql` once in phpMyAdmin. It targets only existing demo accounts by email, role and old/new account ID; it preserves user IDs, reports and claims. Back up the database first. If an account ID is already taken by a different account, resolve that conflict before running the reset. Git pulls do not update an existing MySQL database.
+Existing accounts and passwords are not overwritten by the seed files. The legacy credential reset script remains available in Git history. Git pulls do not update an existing MySQL database. Back up existing databases before making changes.
 
 Log in using the account ID or email.
 
@@ -723,7 +719,6 @@ to prevent direct file access.
 
 - The integrated main branch passed [GitHub Actions PHP syntax checking](https://github.com/AnoujPandey/Campus-Lost-Found-System/actions/runs/46283919000) on PHP 8.2 after video removal and the demo credential update (commit `163e57b`).
 - All four published demo password hashes were verified against their respective plaintext demo passwords using PHP password verification.
-- The reset script uses the existing users/roles schema and restricts updates to the named demo accounts.
 
 PHP lint does not exercise the database or browser workflows. The earlier README documented regression checks for claims, matching, item lifecycle, concurrency and image access during development, but those checks were not rerun for the latest integrated version.
 
@@ -778,12 +773,7 @@ Example for macOS XAMPP:
 > ~/Desktop/campus_lost_found_backup.sql
 ```
 
-Existing database installations may require:
-
-    database/migrate-claims.sql
-
-Review the current schema and migration script before
-executing migration statements.
+Legacy database migration scripts remain available in Git history. Review the existing schema and back up data before applying any legacy migration statements.
 
 Import missing tables from schema.sql where appropriate.
 
